@@ -7,7 +7,7 @@
 
 import { SUITS } from './rules.js';
 import { cardSuit, fullDeck, sortCards } from './cards.js';
-import { legalCards, currentGame } from './legality.js';
+import { legalCards, currentGame, breachAvailable, actionsForCards } from './legality.js';
 import { forkRng, shuffle } from './rng.js';
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
@@ -32,6 +32,9 @@ export function viewFor(state, seat) {
     hand: [...g.hands[seat]],
     oppHandSize: g.hands[1 - seat].length,
     whale: { x: g.whale.x, y: g.whale.y },
+    whaleCard: g.whaleCard, // R12.1: 'waiting' | 'breach' | null; public to both seats
+    leadBreach: g.leadBreach, // R12.2: the card led to you was played with the Whale card (public)
+    canBreach: g.toAct === seat && !(series && series.phase !== 'playing') && breachAvailable(g.roles[seat], g.whaleCard, g.rules),
     trickNo: g.trickNo, // completed tricks
     leader: g.leader, // seat leading the current trick
     firstLeader: g.firstLeader,
@@ -42,10 +45,20 @@ export function viewFor(state, seat) {
   };
 }
 
-/** The legal actions for the viewing seat, computed from the view alone (empty if not its turn). */
+/** The legal CARDS for the viewing seat, computed from the view alone (empty if not its turn). One entry per card. */
+export function legalCardsFromView(view) {
+  if (view.toAct !== view.seat) return [];
+  return legalCards(view.hand, view.lead, view.rules, view.tricks, view.seat);
+}
+
+/**
+ * The legal actions for the viewing seat, computed from the view alone (empty if not its turn):
+ * the same list getValidActions gives, i.e. each card plain, then each card with `breach: true`
+ * while the Whale card may be played (R12.2).
+ */
 export function legalActionsFromView(view) {
   if (view.toAct !== view.seat) return [];
-  return legalCards(view.hand, view.lead, view.rules, view.tricks, view.seat).map((card) => ({ type: 'play', card }));
+  return actionsForCards(legalCardsFromView(view), view.canBreach === true);
 }
 
 /**
@@ -104,6 +117,8 @@ export function determinise(view, rng) {
     hands,
     unused: unknown.filter((c) => !taken.has(c)),
     whale: { ...view.whale },
+    whaleCard: view.whaleCard,
+    leadBreach: view.leadBreach,
     firstLeader: view.firstLeader,
     leader: view.leader,
     lead: view.lead,

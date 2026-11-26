@@ -22,13 +22,19 @@ export const VECTORS = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
 /** The opposite wind: two places round (R1.5). */
 export const OPPOSITE = { N: 'S', E: 'W', S: 'N', W: 'E' };
 
+/**
+ * The Whale card multiplies the whale's move by this on the trick it is played with (R12.3).
+ * A constant, not a rule switch: the Python sim doubles (`steps *= 2`).
+ */
+export const BREACH_MULTIPLIER = 2;
+
 export const ROLES = ['ahab', 'whale'];
 export const ROLE_NAMES = { ahab: 'Ahab', whale: 'the Whale' };
 
 /**
  * @typedef {object} VariantDef
  * @property {string} name          constant name (rule list §10)
- * @property {'integer'|'enum'|'boolean'} type
+ * @property {'integer'|'number'|'enum'|'boolean'} type
  * @property {Array} [values]       every value the sim knows (enum/boolean)
  * @property {Array} [implemented]  the values this engine plays; others throw
  * @property {number} [min]
@@ -66,8 +72,15 @@ export const VARIANTS = [
   { name: 'GUST', type: 'boolean', values: [false, true], implemented: [false], default: false,
     rule: '§10', description: 'Optional margin rule; off in rule book v4.' },
   { name: 'FIRST_LEADER', type: 'enum', values: ['random', 'ahab', 'whale'],
-    implemented: ['random', 'ahab', 'whale'], default: 'random', rule: 'R2.4',
-    description: 'First leader of a standalone game.' },
+    implemented: ['random', 'ahab', 'whale'], default: 'whale', rule: 'R2.4',
+    description: 'First leader of a standalone game. Rule book v5: the Whale always leads the first trick.' },
+  // The Whale card (R12). One card, the Whale's, played once a game together with a card.
+  { name: 'WHALE_CARD', type: 'boolean', values: [true, false], implemented: [true, false], default: true, rule: 'R12.1',
+    description: 'The Whale holds one Whale card per game; played with a card it moves the whale 2 steps on that trick. false = no card (rule book v4 and earlier).' },
+  { name: 'WHALE_CARD_FROM_TRICK', type: 'integer', min: 1, max: 40, default: 7, rule: 'R12.7',
+    description: 'BOT POLICY (the Python sim token_from_trick): a bot Whale plays the card only from this trick on (1-based). Humans may play it on any trick.' },
+  { name: 'WHALE_CARD_LEAD_MIN_P', type: 'number', min: 0, max: 1, default: 0.6, rule: 'R12.7',
+    description: 'BOT POLICY (the Python sim token_lead_min_p): a bot Whale leading plays the card only if the chance that the follower holds no higher card of the led wind is at least this (1 = only with an unbeatable lead).' },
   // Tournament (R7, §10)
   { name: 'TOURNAMENT_WINS_NEEDED', type: 'integer', min: 1, max: 9, default: 3, rule: 'R7.1',
     description: 'Game wins needed to win the tournament.' },
@@ -75,14 +88,14 @@ export const VARIANTS = [
     description: 'Must equal 2 x wins needed - 1 (no game can be drawn).' },
   { name: 'ROLES_SWAP_EACH_GAME', type: 'boolean', values: [true, false], implemented: [true, false],
     default: true, rule: 'R7.2', description: 'Seats swap roles every game.' },
-  { name: 'FIRST_LEADER_GAME_1', type: 'enum', values: ['random'], implemented: ['random'],
-    default: 'random', rule: 'R7.3', description: 'Tournament game 1 first leader.' },
-  { name: 'FIRST_LEADER_AFTER', type: 'enum', values: ['other_seat'], implemented: ['other_seat'],
-    default: 'other_seat', rule: 'R7.3',
-    description: 'Games 2+: the seat that did not lead first in the previous game.' },
+  { name: 'FIRST_LEADER_GAME_1', type: 'enum', values: ['random', 'whale'], implemented: ['random', 'whale'],
+    default: 'whale', rule: 'R7.3', description: 'Tournament game 1 first leader (rule book v5: the Whale).' },
+  { name: 'FIRST_LEADER_AFTER', type: 'enum', values: ['other_seat', 'whale'], implemented: ['other_seat', 'whale'],
+    default: 'whale', rule: 'R7.3',
+    description: 'Games 2+: whale = the Whale leads (rule book v5); other_seat = the seat that did not lead first in the previous game (v4).' },
 ];
 
-/** Rule book v4 values by name. Mutable on purpose (runtime probes); see header. */
+/** Rule book v5 values by name. Mutable on purpose (runtime probes); see header. */
 export const DEFAULT_RULES = Object.fromEntries(VARIANTS.map((v) => [v.name, v.default]));
 
 /**
@@ -102,8 +115,9 @@ export function resolveVariants(overrides = {}) {
   const rules = { ...DEFAULT_RULES, ...(overrides || {}) };
   for (const def of VARIANTS) {
     const value = rules[def.name];
-    if (def.type === 'integer') {
-      if (!Number.isInteger(value)) throw new Error(`${def.name} must be an integer, got ${JSON.stringify(value)}`);
+    if (def.type === 'integer' || def.type === 'number') {
+      const okType = def.type === 'integer' ? Number.isInteger(value) : (typeof value === 'number' && Number.isFinite(value));
+      if (!okType) throw new Error(`${def.name} must be ${def.type === 'integer' ? 'an integer' : 'a number'}, got ${JSON.stringify(value)}`);
       if (value < def.min || value > def.max) {
         throw new Error(`${def.name} must be between ${def.min} and ${def.max}, got ${value}`);
       }

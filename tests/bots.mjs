@@ -12,17 +12,23 @@
 //  7. strength: Medium beats Easy and Hard beats Medium in the same role against the same opponent,
 //     by a margin that is significant (z >= 3) at the game counts used.
 //  8. controller: medium v hard single game and tournament through the controller, no refusals.
+//  9. the Whale card (rule book v5, R12.7): every level applies the fixed Whale-card policy (a port of the Python
+//     sim's token policy) after choosing its card: Medium picks the same card AND card flag as the Python GreedyBot at
+//     every decision of tests/fixtures/python-greedy-decisions-whale-card.json (generator:
+//     web-game-docs/conformance/make-fixtures-v2.py); the policy equals an independent transliteration of the Python
+//     code over random positions; Ahab never breaches; Hard's rollout policy (rollout_card) equals the engine's.
 // Semantics: PERMANENTLY GREEN. Exit 1 on any failure.
 
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   createGame, applyAction, viewFor, legalActionsFromView, getValidActions, getActionBlockReason, toActOf,
-  makeRng, deriveSeed, determinise, shownVoids, rngNext,
+  makeRng, deriveSeed, determinise, shownVoids, playedCards, rngNext, rngPick, actionWithPolicy, leaderWantsBreach, followerWantsBreach,
+  fullDeck, cardSuit, cardRank, walkWhale, isOpenSea, centreDistance,
 } from '../src/engine/index.js';
 import { getBot, botLevels } from '../src/bots/index.js';
 import { GREEDY_PARAMS, cardObj, roleIndex, greedyModelFor } from '../src/bots/greedy.js';
-import { LOOKAHEAD_PARAMS, lookaheadInternals } from '../src/bots/lookahead.js';
+import { LOOKAHEAD_PARAMS, lookaheadInternals, lookaheadChoose } from '../src/bots/lookahead.js';
 import { createController } from '../src/ui/controller.js';
 import { suite } from './lib.mjs';
 
@@ -40,7 +46,7 @@ function playGame({ levels, seed, roles = ['ahab', 'whale'], rules = {}, firstLe
     const before = JSON.stringify(view);
     const act = getBot(levels[seat]).chooseAction(view, rngs[seat]);
     if (JSON.stringify(view) !== before) mutated++;
-    if (!legalActionsFromView(view).some((a) => a.type === act.type && a.card === act.card)) illegal++;
+    if (!legalActionsFromView(view).some((a) => a.type === act.type && a.card === act.card && (a.breach === true) === (act.breach === true))) illegal++;
     if (getActionBlockReason(state, act) !== null) { refusals++; break; }
     applyAction(state, act, { silent: true });
     actions++;
@@ -124,7 +130,7 @@ function playGame({ levels, seed, roles = ['ahab', 'whale'], rules = {}, firstLe
   for (const set of fx.sets) {
     for (const [gi, g] of set.games.entries()) {
       const state = createGame({
-        seed: 1, rules: set.rules, firstLeader: g.first === 'ahab' ? 0 : 1,
+        seed: 1, rules: { ...set.rules, WHALE_CARD: false }, firstLeader: g.first === 'ahab' ? 0 : 1, // the card did not exist in rule book v3
         deal: { hands: [g.ahab.split(' '), g.whale.split(' ')] },
       });
       games++;
@@ -142,56 +148,80 @@ function playGame({ levels, seed, roles = ['ahab', 'whale'], rules = {}, firstLe
 }
 
 // ---------- 6. Hard's rollout simulator v the engine ----------
+// Run twice: with the Whale card out of the simulation (the default, Python parity: engine games are played with
+// plain actions) and with it in (rollout_card: the engine plays the bot policy's card flags; the simulator must
+// reach the same decisions, the same cells and the same "card still unplayed" state).
 {
-  const { simFromWorld, playOut, legalFor, resolveTrick } = lookaheadInternals;
-  const RULESETS = [{}, { VOID_RULE: 'none' }, { VOID_RULE: 'calm' }, { LEAD_RESTRICTION: 'not_previous' }, { LEAD_RESTRICTION: 'not_own_previous' }, { ESCAPE_CHECK: 'immediate' }];
-  let steps = 0; let bad = 0; const notes = [];
-  for (const [ri, rules] of RULESETS.entries()) {
-    for (let i = 0; i < 25; i++) {
-      const rng = makeRng(deriveSeed('sim', ri, i));
-      const g = createGame({ seed: deriveSeed('simgame', ri, i), rules });
-      // play a random number of random cards (0..20) on the real game, then branch
-      const stop = Math.floor(rngNext(rng) * 21);
-      for (let k = 0; k < stop && toActOf(g) !== null; k++) {
-        const acts = getValidActions(g);
-        applyAction(g, acts[Math.floor(rngNext(rng) * acts.length)], { silent: true });
-      }
-      if (toActOf(g) === null) continue;
-      const seat = toActOf(g);
-      const view = viewFor(g, seat);
-      const world = determinise(view, rng);
-      const model = greedyModelFor(world.rules);
-      const sim = simFromWorld(world, view, world.rules);
-      const N = world.rules.GRID_SIZE;
-      const complain = (msg) => { bad++; if (notes.length < 4) notes.push(`rules ${JSON.stringify(rules)} game ${i}: ${msg}`); };
-      while (toActOf(world) !== null) {
-        const s = toActOf(world);
-        const role = roleIndex(world.roles[s]);
-        const leadObj = world.lead === null ? null : cardObj(world.lead);
-        const simLegal = legalFor(sim, role, leadObj, world.rules).map((c) => c.id).sort().join(' ');
-        const engLegal = getValidActions(world).map((a) => a.card).sort().join(' ');
-        steps++;
-        if (simLegal !== engLegal) { complain(`legal ${simLegal} v ${engLegal}`); break; }
-        const acts = getValidActions(world);
-        const act = acts[Math.floor(rngNext(rng) * acts.length)];
-        applyAction(world, act, { silent: true });
-        const card = cardObj(act.card);
-        playOut(sim, role, card);
-        if (leadObj !== null) {
-          resolveTrick(sim, model, leadObj, card, 1 - role, world.rules);
-          const wv = shownVoids(viewFor(world, 0));
-          const vm = [0, 0];
-          for (let st = 0; st < 2; st++) for (const x of wv[st]) vm[roleIndex(world.roles[st])] |= 1 << 'NESW'.indexOf(x);
-          if (sim.cell !== world.whale.y * N + world.whale.x) { complain('whale cell'); break; }
-          if (sim.voids[0] !== vm[0] || sim.voids[1] !== vm[1]) { complain('voids'); break; }
-          if (sim.trickNo !== world.trickNo) { complain('trick count'); break; }
-          if (world.phase === 'over') { if (world.result.reason === 'escape' && !sim.over) complain('escape not seen'); break; }
-          if (sim.leader !== roleIndex(world.roles[world.leader])) { complain('next leader'); break; }
+  const { simFromWorld, playOut, legalFor, resolveTrick, leaderBreachSim, followerBreachSim } = lookaheadInternals;
+  const RULESETS = [{}, { VOID_RULE: 'none' }, { VOID_RULE: 'calm' }, { LEAD_RESTRICTION: 'not_previous' }, { LEAD_RESTRICTION: 'not_own_previous' }, { ESCAPE_CHECK: 'immediate' }, { WHALE_CARD_FROM_TRICK: 1, WHALE_CARD_LEAD_MIN_P: 0.0 }];
+  for (const useCard of [false, true]) {
+    let steps = 0; let bad = 0; let breaches = 0; const notes = [];
+    for (const [ri, rules] of RULESETS.entries()) {
+      for (let i = 0; i < (useCard ? 80 : 25); i++) {
+        const rng = makeRng(deriveSeed('sim', ri, i));
+        const g = createGame({ seed: deriveSeed('simgame', ri, i), rules });
+        // play a random number of random cards (0..20) on the real game, then branch
+        const stop = Math.floor(rngNext(rng) * 21);
+        for (let k = 0; k < stop && toActOf(g) !== null; k++) {
+          const acts = getValidActions(g);
+          applyAction(g, acts[Math.floor(rngNext(rng) * acts.length)], { silent: true });
+        }
+        if (toActOf(g) === null) continue;
+        // Python parity: a rollout without the card ignores a card already played with the current lead (see LOOKAHEAD_PARAMS)
+        if (!useCard && g.leadBreach) continue;
+        const seat = toActOf(g);
+        const view = viewFor(g, seat);
+        const world = determinise(view, rng);
+        const model = greedyModelFor(world.rules);
+        const sim = simFromWorld(world, view, world.rules);
+        const N = world.rules.GRID_SIZE;
+        const complain = (msg) => { bad++; if (notes.length < 4) notes.push(`card ${useCard} rules ${JSON.stringify(rules)} game ${i}: ${msg}`); };
+        let pendingLeaderBreach = world.phase === 'follow' && world.leadBreach === true;
+        if (sim.cardLeft !== (world.whaleCard === 'waiting') || sim.leadBreach !== (world.leadBreach === true)) complain('card state at the start');
+        while (toActOf(world) !== null) {
+          const s = toActOf(world);
+          const role = roleIndex(world.roles[s]);
+          const leadObj = world.lead === null ? null : cardObj(world.lead);
+          const simLegal = legalFor(sim, role, leadObj, world.rules).map((c) => c.id).sort().join(' ');
+          const engCards = [...new Set(getValidActions(world).filter((a) => !a.breach).map((a) => a.card))];
+          const engLegal = engCards.sort().join(' ');
+          steps++;
+          if (simLegal !== engLegal) { complain(`legal ${simLegal} v ${engLegal}`); break; }
+          const card = engCards[Math.floor(rngNext(rng) * engCards.length)];
+          const act = useCard ? actionWithPolicy(viewFor(world, s), card) : { type: 'play', card };
+          const isBreach = act.breach === true;
+          breaches += isBreach;
+          applyAction(world, act, { silent: true });
+          const obj = cardObj(card);
+          playOut(sim, role, obj);
+          if (leadObj === null) {
+            if (useCard) {
+              const lb = leaderBreachSim(sim, model, obj, role, world.rules);
+              if (lb !== isBreach) { complain(`leader's card decision: sim ${lb}, engine ${isBreach}`); break; }
+              pendingLeaderBreach = lb;
+            }
+          } else {
+            if (useCard) {
+              const fb = followerBreachSim(sim, model, leadObj, obj, role, world.rules);
+              if (fb !== isBreach) { complain(`follower's card decision: sim ${fb}, engine ${isBreach}`); break; }
+            }
+            resolveTrick(sim, model, leadObj, obj, 1 - role, world.rules, pendingLeaderBreach, useCard);
+            pendingLeaderBreach = false;
+            const wv = shownVoids(viewFor(world, 0));
+            const vm = [0, 0];
+            for (let st = 0; st < 2; st++) for (const x of wv[st]) vm[roleIndex(world.roles[st])] |= 1 << 'NESW'.indexOf(x);
+            if (sim.cell !== world.whale.y * N + world.whale.x) { complain('whale cell'); break; }
+            if (sim.voids[0] !== vm[0] || sim.voids[1] !== vm[1]) { complain('voids'); break; }
+            if (sim.trickNo !== world.trickNo) { complain('trick count'); break; }
+            if (useCard && sim.cardLeft !== (world.whaleCard === 'waiting')) { complain('card still unplayed'); break; }
+            if (world.phase === 'over') { if (world.result.reason === 'escape' && !sim.over) complain('escape not seen'); break; }
+            if (sim.leader !== roleIndex(world.roles[world.leader])) { complain('next leader'); break; }
+          }
         }
       }
     }
+    check(`rollout simulator matches the engine over ${steps} steps (${RULESETS.length} rule sets, Whale card ${useCard ? 'in' : 'out of'} the rollouts${useCard ? `, ${breaches} breaches` : ''})`, bad === 0 && steps > 1000 && (!useCard || breaches > 40), `${bad} differences; ${notes.join('; ')}`);
   }
-  check(`rollout simulator matches the engine over ${steps} steps (6 rule sets)`, bad === 0 && steps > 1000, `${bad} differences; ${notes.join('; ')}`);
 }
 
 // ---------- 7. strength ----------
@@ -237,6 +267,168 @@ const pct = (x, n) => `${((100 * x) / n).toFixed(1)}%`;
   const z4 = zScore(hW, NH, mmW, NB);
   console.log(`  Whale wins: Hard v Medium-Ahab ${pct(hW, NH)} (${NH} games), Medium v Medium-Ahab ${pct(mmW, NB)} (${NB} games), z=${z4.toFixed(1)}`);
   check('Hard as Whale beats Medium as Whale (same Medium Ahab), z >= 3', z4 >= 3, `z=${z4.toFixed(2)}`);
+}
+
+// ---------- 9. the Whale card (rule book v5, R12.7) ----------
+// 9a. Medium v the Python GreedyBot with the card: same card and same card flag at every decision.
+{
+  const fx = JSON.parse(readFileSync(fileURLToPath(new URL('./fixtures/python-greedy-decisions-whale-card.json', import.meta.url)), 'utf8'));
+  let decisions = 0; let cardMismatches = 0; let flagMismatches = 0; let breaches = 0; let games = 0; let winnerMismatch = 0; let onLead = 0; let onFollow = 0; const first = [];
+  for (const set of fx.sets) {
+    for (const [gi, g] of set.games.entries()) {
+      const state = createGame({
+        seed: 1, rules: set.rules, firstLeader: g.first === 'ahab' ? 0 : 1,
+        deal: { hands: [g.ahab.split(' '), g.whale.split(' ')] },
+      });
+      games++;
+      for (const token of g.plays.split(' ')) {
+        const breach = token.endsWith('*');
+        const card = breach ? token.slice(0, -1) : token;
+        const asLeader = state.phase === 'lead';
+        const act = getBot('medium').chooseAction(viewFor(state, toActOf(state)), { s: 1 });
+        decisions++;
+        if (act.card !== card) { cardMismatches++; if (first.length < 3) first.push(`${set.name}#${gi} trick ${state.trickNo + 1}: js ${act.card} py ${card}`); }
+        if ((act.breach === true) !== breach) { flagMismatches++; if (first.length < 3) first.push(`${set.name}#${gi} trick ${state.trickNo + 1}: card flag js ${act.breach === true} py ${breach}`); }
+        if (breach) { breaches++; if (asLeader) onLead++; else onFollow++; }
+        applyAction(state, breach ? { type: 'play', card, breach: true } : { type: 'play', card }, { silent: true }); // follow Python so decisions stay comparable
+      }
+      if (state.result.winnerRole !== g.winner) winnerMismatch++;
+    }
+  }
+  check(`Medium picks the Python GreedyBot's card at all ${decisions} decisions with the Whale card (${games} games, ${fx.sets.length} rule sets)`, cardMismatches === 0, first.join('; '));
+  check(`Medium plays the Whale card exactly when Python does (${breaches} breach tricks: ${onLead} on leads, ${onFollow} on follows)`, flagMismatches === 0 && breaches >= 150 && onLead >= 40 && onFollow >= 40, `${flagMismatches} mismatches; ${first.join('; ')}`);
+  check('the engine agrees with Python on the winner of every Whale-card fixture game', winnerMismatch === 0, `${winnerMismatch}`);
+}
+
+// 9b. The policy against an independent transliteration of the Python code (_leader_wants_token,
+//     _follower_wants_token, _goal_gain, _end_cell), over random positions and several parameter sets.
+{
+  const big = (n) => BigInt(n);
+  const combBig = (n, k) => { if (k < 0 || k > n) return 0n; let r = 1n; for (let i = 1n; i <= BigInt(k); i++) r = (r * (BigInt(n) - BigInt(k) + i)) / i; return r; };
+  const VEC = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
+  const pyEnd = (rules, start, dx, dy, steps) => { // move_whale, Chebyshev chart, blocking
+    let x = start.x; let y = start.y; const last = rules.GRID_SIZE - 1;
+    for (let i = 0; i < steps; i++) {
+      const nx = x + dx; const ny = y + dy;
+      if (nx < 0 || ny < 0 || nx > last || ny > last) break;
+      x = nx; y = ny;
+      if (x === 0 || y === 0 || x === last || y === last) break;
+    }
+    return { x, y };
+  };
+  const pyRim = (rules, c) => c.x === 0 || c.y === 0 || c.x === rules.GRID_SIZE - 1 || c.y === rules.GRID_SIZE - 1;
+  const pyDist = (rules, c) => Math.max(Math.abs(c.x - 3), Math.abs(c.y - 3));
+  const pyGain = (rules, before, after) => {
+    if (pyRim(rules, after) !== pyRim(rules, before)) return pyRim(rules, after) ? 10 : -10;
+    return pyDist(rules, after) - pyDist(rules, before);
+  };
+  const pyLeader = (view, lead) => {
+    const r = view.rules;
+    if (view.whaleCard !== 'waiting' || view.role !== 'whale' || view.trickNo + 1 < r.WHALE_CARD_FROM_TRICK) return false;
+    if (shownVoids(view)[1 - view.seat].includes(cardSuit(lead))) return false;
+    const played = new Set(); for (const t of view.tricks) { played.add(t.lead); played.add(t.follow); }
+    const own = new Set(view.hand); own.add(lead);
+    const higherOut = fullDeck(r.MAX_RANK).filter((c) => cardSuit(c) === cardSuit(lead) && cardRank(c) > cardRank(lead) && !own.has(c) && !played.has(c));
+    if (higherOut.length) {
+      if (r.WHALE_CARD_LEAD_MIN_P >= 1.0) return false;
+      const unknown = 4 * r.MAX_RANK - own.size - played.size;
+      const h = view.oppHandSize;
+      const pNone = h <= unknown ? Number(combBig(unknown - higherOut.length, h)) / Number(combBig(unknown, h)) : 0.0;
+      if (pNone < r.WHALE_CARD_LEAD_MIN_P) return false;
+    }
+    const [dx, dy] = VEC[cardSuit(lead)];
+    return pyGain(r, pyEnd(r, view.whale, dx, dy, 1), pyEnd(r, view.whale, dx, dy, 2)) > 0;
+  };
+  const pyFollower = (view, card) => {
+    const r = view.rules;
+    if (view.whaleCard !== 'waiting' || view.role !== 'whale' || view.trickNo + 1 < r.WHALE_CARD_FROM_TRICK) return false;
+    const lead = view.lead;
+    let suit; let rev = false; let steps = 1;
+    if (cardSuit(card) === cardSuit(lead)) { suit = cardSuit(lead); rev = cardRank(card) > cardRank(lead); }
+    else if (r.VOID_RULE === 'drift') suit = cardSuit(card);
+    else if (r.VOID_RULE === 'none') suit = cardSuit(lead);
+    else steps = 0;
+    if (!steps) return false;
+    let [dx, dy] = VEC[suit]; if (rev) { dx = -dx; dy = -dy; }
+    return pyGain(r, pyEnd(r, view.whale, dx, dy, 1), pyEnd(r, view.whale, dx, dy, 2)) > 0;
+  };
+  const PARAMS = [{}, { WHALE_CARD_FROM_TRICK: 1, WHALE_CARD_LEAD_MIN_P: 0.0 }, { WHALE_CARD_FROM_TRICK: 4, WHALE_CARD_LEAD_MIN_P: 1.0 }, { WHALE_CARD_FROM_TRICK: 1, WHALE_CARD_LEAD_MIN_P: 0.4, VOID_RULE: 'none' }, { WHALE_CARD_FROM_TRICK: 1, WHALE_CARD_LEAD_MIN_P: 0.8, VOID_RULE: 'calm' }];
+  let checks = 0; let diffs = 0; let leaderYes = 0; let followerYes = 0; const notes = [];
+  for (const [pi, params] of PARAMS.entries()) {
+    for (let i = 0; i < 80; i++) {
+      const g = createGame({ seed: deriveSeed('pol', pi, i), roles: i % 2 ? ['ahab', 'whale'] : ['whale', 'ahab'], rules: params });
+      const rng = makeRng(deriveSeed('polplay', pi, i));
+      while (toActOf(g) !== null) {
+        const seat = toActOf(g);
+        const view = viewFor(g, seat);
+        const cards = [...new Set(getValidActions(g).map((a) => a.card))];
+        for (const card of cards) {
+          const mine = view.phase === 'lead' ? leaderWantsBreach(view, card) : followerWantsBreach(view, card);
+          const theirs = view.phase === 'lead' ? pyLeader(view, card) : pyFollower(view, card);
+          checks++;
+          if (mine !== theirs) { diffs++; if (notes.length < 3) notes.push(`params ${pi} game ${i} trick ${view.trickNo + 1} ${view.phase} ${card}: js ${mine} py ${theirs}`); }
+          if (mine) { if (view.phase === 'lead') leaderYes++; else followerYes++; }
+          if (mine && !view.canBreach) { diffs++; notes.push('policy says yes with no card'); }
+        }
+        // play on: a random plain card, and the card itself half the time it is allowed, so used-card states occur
+        const card = rngPick(rng, cards);
+        applyAction(g, view.canBreach && rngNext(rng) < 0.25 ? { type: 'play', card, breach: true } : { type: 'play', card }, { silent: true });
+      }
+    }
+  }
+  console.log(`  Whale-card policy v transliteration: ${checks} positions, ${leaderYes} lead and ${followerYes} follow decisions say yes`);
+  check(`the Whale-card policy equals a transliteration of the Python policy at ${checks} positions (${PARAMS.length} parameter sets; ${leaderYes} lead and ${followerYes} follow decisions say yes)`, diffs === 0 && leaderYes > 50 && followerYes > 50, `${diffs} differences; ${notes.join('; ')}`);
+}
+
+// 9c. Who breaches, and when, in bot games.
+{
+  const rec = { games: 0, breachGames: 0, early: 0, ahabBreach: 0, multi: 0, onLead: 0, onFollow: 0, byTrick: new Array(13).fill(0) };
+  for (const [a, b, n] of [['easy', 'easy', 300], ['medium', 'medium', 300], ['hard', 'medium', 8], ['medium', 'hard', 8]]) {
+    for (let i = 0; i < n; i++) {
+      const { state } = playGame({ levels: [a, b], seed: deriveSeed('cardgames', a, b, i) });
+      rec.games++;
+      const used = state.tricks.filter((t) => t.breach);
+      if (used.length) rec.breachGames++;
+      if (used.length > 1) rec.multi++;
+      for (const t of used) {
+        rec.byTrick[t.n]++;
+        if (t.n < 7) rec.early++;
+        if (state.roles[t.breachSeat] === 'ahab') rec.ahabBreach++;
+        if (t.breachSeat === t.leader) rec.onLead++; else rec.onFollow++;
+      }
+    }
+  }
+  check('bots never play the Whale card before trick 7, never as Ahab, never twice', rec.early === 0 && rec.ahabBreach === 0 && rec.multi === 0, JSON.stringify(rec));
+  check('bot Whales do play it (on leads and on follows, in a good share of games)', rec.breachGames > rec.games * 0.25 && rec.onLead > 50 && rec.onFollow > 50, JSON.stringify(rec));
+  console.log(`  bot games with the Whale card: ${rec.breachGames}/${rec.games} used it (${rec.onLead} on leads, ${rec.onFollow} on follows); by trick ${rec.byTrick.slice(7).join('/')} (tricks 7-12)`);
+  // the same game with the card switched off: bots play on, never offer or play a breach
+  let offBad = 0;
+  for (let i = 0; i < 40; i++) {
+    const { state, illegal, refusals } = playGame({ levels: [['easy', 'medium', 'hard'][i % 3], 'medium'], seed: deriveSeed('cardoff', i), rules: { WHALE_CARD: false } });
+    if (illegal || refusals || state.tricks.some((t) => t.breach) || state.whaleCard !== null) offBad++;
+  }
+  check('WHALE_CARD false: bots never breach and every game is legal', offBad === 0, `${offBad}`);
+}
+
+// 9d. Hard with the Whale card inside its rollouts (rollout_card): legal, deterministic, and it plays whole games.
+{
+  const params = { ...LOOKAHEAD_PARAMS, rollout_card: true, samples: 8 };
+  const run = (seed) => {
+    const state = createGame({ seed });
+    const rngs = [makeRng(deriveSeed(seed, 'bot', 0)), makeRng(deriveSeed(seed, 'bot', 1))];
+    while (toActOf(state) !== null) {
+      const seat = toActOf(state);
+      const view = viewFor(state, seat);
+      const act = actionWithPolicy(view, lookaheadChoose(view, rngs[seat], params).card);
+      if (getActionBlockReason(state, act) !== null) return null;
+      applyAction(state, act, { silent: true });
+    }
+    return state;
+  };
+  const a = run('hard-card-1');
+  const b = run('hard-card-1');
+  check('Hard with rollout_card plays a legal game to the end, the same game twice', a !== null && a.phase === 'over' && JSON.stringify(a) === JSON.stringify(b));
+  check('Hard rollouts are token-free by default (Python parity) and the switch is off', LOOKAHEAD_PARAMS.rollout_card === false);
 }
 
 // ---------- 8. through the controller ----------

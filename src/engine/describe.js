@@ -27,7 +27,8 @@ function seatName(seat, names) {
 }
 
 export function describeAction(action) {
-  return action.type === 'play' ? `Play ${cardName(action.card)}` : JSON.stringify(action);
+  if (action.type !== 'play') return JSON.stringify(action);
+  return action.breach === true ? `Play ${cardName(action.card)} with the Whale card (Breach!)` : `Play ${cardName(action.card)}`;
 }
 
 export function describeCell(cell) {
@@ -44,7 +45,8 @@ export function describeEvent(ev, roles, names) {
   switch (ev.type) {
     case 'card-played': {
       const s = who(ev.seat, ev.role, names);
-      return `Trick ${ev.trickNo}: ${s} ${verb(s, ev.asLeader ? 'leads' : 'plays')} ${cardName(ev.card)}.`;
+      const withCard = ev.breach ? ` and ${verb(s, 'plays')} the Whale card (Breach!)` : '';
+      return `Trick ${ev.trickNo}: ${s} ${verb(s, ev.asLeader ? 'leads' : 'plays')} ${cardName(ev.card)}${withCard}.`;
     }
     case 'trick-won': {
       const s = who(ev.winner, ev.winnerRole, names);
@@ -53,6 +55,13 @@ export function describeEvent(ev, roles, names) {
     case 'whale-moved': {
       if (ev.dirSuit === null) return 'The whale does not move.';
       const dir = ev.reversed ? { N: 'South', E: 'West', S: 'North', W: 'East' }[ev.dirSuit] : SUIT_NAMES[ev.dirSuit];
+      if (ev.breach) {
+        // R12.3, R12.4: a Breach! trick is a walk of up to two steps.
+        const n = ev.steps;
+        if (n === 0) return `Breach! The whale is pushed ${dir} but is at the edge, so it stays at ${describeCell(ev.to)}.`;
+        const why = n === 1 ? ' It stops on the open sea.' : ''; // a walk can only end early on open sea: the edge is only ever met from it (R12.4)
+        return `Breach! The whale moves ${n === 2 ? '2 steps' : '1 step'} ${dir} to ${describeCell(ev.to)}.${why}`;
+      }
       if (ev.blocked) return `The whale is pushed ${dir} but is at the edge, so it stays at ${describeCell(ev.to)}.`;
       return `The whale moves ${dir} to ${describeCell(ev.to)}.`;
     }

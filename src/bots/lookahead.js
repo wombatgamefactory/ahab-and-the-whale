@@ -39,8 +39,8 @@
 // the engine's state, because they run thousands of tricks per decision. It replays the same trick
 // rules as engine/actions.js; tests/bots.mjs checks it against the engine.
 
-import { determinise, legalActionsFromView, unknownCards, legalCards, shownVoids, rngNext, forkRng } from '../engine/index.js';
-import { cardObj, roleIndex, popcount, greedyModelFor, greedyBot } from './greedy.js';
+import { determinise, legalCardsFromView, actionWithPolicy, unknownCards, legalCards, shownVoids, rngNext, forkRng, BREACH_MULTIPLIER } from '../engine/index.js';
+import { cardObj, roleIndex, popcount, pAvoid, greedyModelFor, greedyBot } from './greedy.js';
 
 /**
  * Tuning constants (Python names and comments kept).
@@ -56,6 +56,13 @@ import { cardObj, roleIndex, popcount, greedyModelFor, greedyBot } from './greed
  * greedy_bonus (0.0)    Added to the value of the card Medium would play (a prior that damps noise
  *                       with few samples; 0 = off).
  * prune (true)          Skip interchangeable cards (see above).
+ * rollout_card (false)  Whether the simulated rest of the hand plays the Whale card by the fixed bot policy
+ *                       (engine/whale-card.js). false = the Python sim's behaviour as it really is: the sim's
+ *                       determinise() builds the guessed world without the Whale card ("tokens" stay at 0), so
+ *                       its Hard bot searches as if the card did not exist, while the REAL game still applies
+ *                       the policy to every bot's chosen card. false keeps JS Hard equal to the Python Hard the
+ *                       balance figures were measured with. true is the better-informed alternative (a
+ *                       tests/bots.mjs check keeps the rollout policy equal to the engine's).
  *
  * (The Python time_budget / min_samples knobs make play depend on the clock, so they are left out:
  * this module has no clock. hand_win_prior is unused with one hand per game.)
@@ -67,6 +74,7 @@ export const LOOKAHEAD_PARAMS = {
   shape: 0.1,
   greedy_bonus: 0.0,
   prune: true,
+  rollout_card: false,
 };
 
 const STILL = -1;
@@ -85,6 +93,8 @@ function simFromWorld(world, view, rules) {
     lastLead: null, // card object led on the previous trick (lead restriction only)
     lastLeader: -1, // role who led it
     over: false,
+    cardLeft: world.whaleCard === 'waiting', // the Whale card is still unplayed (used only when rollout_card is on)
+    leadBreach: world.leadBreach === true, // the card led this trick was played with the Whale card
   };
   for (let seat = 0; seat < 2; seat++) {
     const role = roleIndex(world.roles[seat]);
@@ -127,6 +137,8 @@ function cloneSim(sim) {
     lastLead: sim.lastLead,
     lastLeader: sim.lastLeader,
     over: sim.over,
+    cardLeft: sim.cardLeft,
+    leadBreach: sim.leadBreach,
   };
 }
 
@@ -152,16 +164,73 @@ function legalFor(sim, role, lead, rules) {
   return ids.map(cardObj);
 }
 
-/** Resolves a trick between the cards (the leader's card is already out of his hand). */
-function resolveTrick(sim, model, lead, follow, leaderRole, rules) {
+/**
+ * Leader's Whale-card decision in the simulated world (a port of engine/whale-card.js leaderWantsBreach, on
+ * the sim's bitmasks). Call it right after the leader's card is played out (it is then in `sim.played`, not in
+ * the hand), before the follower answers. Only the Whale (role 1) has the card.
+ */
+function leaderBreachSim(sim, model, lead, leaderRole, rules) {
+  if (leaderRole !== 1 || !sim.cardLeft) return false;
+  if (sim.trickNo + 1 < rules.WHALE_CARD_FROM_TRICK) return false;
+  if ((sim.voids[1 - leaderRole] >> lead.suit) & 1) return false;
+  const above = ~((1 << (lead.rank + 1)) - 1); // ranks above the led card
+  const full = (1 << (rules.MAX_RANK + 1)) - 2;
+  const higherOut = popcount(full & above & ~sim.own[leaderRole * 4 + lead.suit] & ~sim.played[lead.suit]);
+  if (higherOut > 0) {
+    if (rules.WHALE_CARD_LEAD_MIN_P >= 1.0) return false;
+    // own = the leader's hand with the lead, played = the cards of completed tricks (the lead is already in sim.played)
+    const unknown = 4 * rules.MAX_RANK - (sim.hands[leaderRole].length + 1) - 2 * sim.trickNo;
+    const h = sim.hands[1 - leaderRole].length;
+    const pNone = h <= unknown ? pAvoid(unknown, higherOut, h) : 0.0;
+    if (pNone < rules.WHALE_CARD_LEAD_MIN_P) return false;
+  }
+  const one = model.walkCell(sim.cell, lead.suit, 1);
+  const two = model.walkCell(sim.cell, lead.suit, BREACH_MULTIPLIER);
+  return gainForWhale(model, one, two) > 0;
+}
+
+/** How much better `after` is than `before` for the Whale (the engine's goalGain). */
+function gainForWhale(model, before, after) {
+  if (model.isRim(after) !== model.isRim(before)) return model.isRim(after) ? 10 : -10;
+  return model.centreDistance(after) - model.centreDistance(before);
+}
+
+/** The direction of the trick's push (a suit index, STILL for none) and whether the follower followed. */
+function pushOf(lead, follow, rules) {
   const followed = follow.suit === lead.suit;
-  let dir;
-  if (followed) dir = follow.rank > lead.rank ? (lead.suit + 2) % 4 : lead.suit;
-  else if (rules.VOID_RULE === 'drift') dir = follow.suit;
-  else if (rules.VOID_RULE === 'none') dir = lead.suit;
-  else dir = STILL;
+  if (followed) return { dir: follow.rank > lead.rank ? (lead.suit + 2) % 4 : lead.suit, followed };
+  if (rules.VOID_RULE === 'drift') return { dir: follow.suit, followed };
+  if (rules.VOID_RULE === 'none') return { dir: lead.suit, followed };
+  return { dir: STILL, followed };
+}
+
+/** Follower's Whale-card decision (a port of followerWantsBreach): the Whale knows both cards. */
+function followerBreachSim(sim, model, lead, follow, followerRole, rules) {
+  if (followerRole !== 1 || !sim.cardLeft) return false;
+  if (sim.trickNo + 1 < rules.WHALE_CARD_FROM_TRICK) return false;
+  const { dir } = pushOf(lead, follow, rules);
+  if (dir === STILL) return false;
+  const without = model.walkCell(sim.cell, dir, 1);
+  const withIt = model.walkCell(sim.cell, dir, BREACH_MULTIPLIER);
+  return gainForWhale(model, without, withIt) > 0;
+}
+
+/**
+ * Resolves a trick between the cards (the leader's card is already out of his hand).
+ * `useCard` (rollout_card): the Whale card is in play in the simulation; `leaderBreach` = the leader played it
+ * with the lead; the follower's own decision is taken here. A trick played with the card walks up to 2 steps.
+ */
+function resolveTrick(sim, model, lead, follow, leaderRole, rules, leaderBreach = false, useCard = false) {
+  const { dir, followed } = pushOf(lead, follow, rules);
   const winner = followed && follow.rank > lead.rank ? 1 - leaderRole : leaderRole;
-  if (dir !== STILL) sim.cell = model.stepCell(sim.cell, dir);
+  if (dir !== STILL) {
+    let steps = 1;
+    if (useCard && (leaderBreach || followerBreachSim(sim, model, lead, follow, 1 - leaderRole, rules))) {
+      steps = BREACH_MULTIPLIER;
+      sim.cardLeft = false;
+    }
+    sim.cell = steps === 1 ? model.stepCell(sim.cell, dir) : model.walkCell(sim.cell, dir, steps);
+  } else if (useCard && leaderBreach) sim.cardLeft = false;
   if (!followed) sim.voids[1 - leaderRole] |= 1 << lead.suit;
   sim.trickNo += 1;
   sim.leader = winner;
@@ -215,25 +284,29 @@ function rolloutValue(base, view, card, me, model, rules, P, ctx, pickRng) {
     }
     return greedyPick(sim, model, role, lead, ctx, rules);
   };
+  const useCard = P.rollout_card === true && rules.WHALE_CARD === true;
   if (view.lead === null) {
     playOut(sim, me, card);
+    const leaderBreach = useCard && leaderBreachSim(sim, model, card, me, rules);
     const follow = pick(1 - me, card);
     playOut(sim, 1 - me, follow);
-    resolveTrick(sim, model, card, follow, me, rules);
+    resolveTrick(sim, model, card, follow, me, rules, leaderBreach, useCard);
   } else {
     const lead = cardObj(view.lead);
-    // the leader's card is already out of his (guessed) hand and counted as played
+    // the leader's card is already out of his (guessed) hand and counted as played;
+    // whether it was played with the Whale card is public (view.leadBreach)
     playOut(sim, me, card);
-    resolveTrick(sim, model, lead, card, 1 - me, rules);
+    resolveTrick(sim, model, lead, card, 1 - me, rules, view.leadBreach === true, useCard);
   }
   let left = P.horizon === null ? Infinity : P.horizon - 1;
   while (!sim.over && sim.trickNo < rules.HAND_SIZE && left > 0) {
     const leaderRole = sim.leader;
     const lead = pick(leaderRole, null);
     playOut(sim, leaderRole, lead);
+    const leaderBreach = useCard && leaderBreachSim(sim, model, lead, leaderRole, rules);
     const follow = pick(1 - leaderRole, lead);
     playOut(sim, 1 - leaderRole, follow);
-    resolveTrick(sim, model, lead, follow, leaderRole, rules);
+    resolveTrick(sim, model, lead, follow, leaderRole, rules, leaderBreach, useCard);
     left -= 1;
   }
   const v = ahabValue(sim, model, rules, P);
@@ -262,7 +335,7 @@ function candidates(view, legal, P) {
 /** Hard bot's decision. `params` overrides LOOKAHEAD_PARAMS (tests and experiments). */
 export function lookaheadChoose(view, rng, params = LOOKAHEAD_PARAMS) {
   const P = { ...LOOKAHEAD_PARAMS, ...params };
-  const legal = legalActionsFromView(view);
+  const legal = legalCardsFromView(view).map((card) => ({ type: 'play', card })); // cards only: the Whale card is decided after the search
   if (legal.length === 0) throw new Error('lookahead bot: no legal action (not this seat\'s turn?)');
   if (legal.length === 1) return legal[0];
   const cands = candidates(view, legal.map((a) => a.card), P);
@@ -304,9 +377,10 @@ export const lookaheadBot = {
   id: 'hard',
   label: 'Hard',
   chooseAction(view, rng) {
-    return lookaheadChoose(view, rng);
+    // Search chooses the card; the Whale card follows the fixed bot policy (R12.7).
+    return actionWithPolicy(view, lookaheadChoose(view, rng).card);
   },
 };
 
 /** The rollout simulator's parts, exported only so tests/bots.mjs can check them against the engine. */
-export const lookaheadInternals = { simFromWorld, cloneSim, playOut, legalFor, resolveTrick };
+export const lookaheadInternals = { simFromWorld, cloneSim, playOut, legalFor, resolveTrick, leaderBreachSim, followerBreachSim };

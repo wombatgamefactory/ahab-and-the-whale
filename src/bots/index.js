@@ -3,7 +3,8 @@
 // A bot is { id, label, chooseAction(view, rng) -> action }.
 //   - `view` is viewFor(state, seat): never the full state (rule R8.6).
 //   - `rng` is the bot's own RNG object; the driver derives it (deriveSeed(seed, 'bot', seat)).
-//   - It must return one of legalActionsFromView(view). It may keep no memory between
+//   - It must return one of legalActionsFromView(view): a legal card, played plain or with `breach: true`
+//     (the Whale card, R12; every level asks engine/whale-card.js actionWithPolicy). It may keep no memory between
 //     calls except caches that do not change its answers.
 //
 // Levels: 'easy' (random.js), 'medium' (greedy.js), 'hard' (lookahead.js).

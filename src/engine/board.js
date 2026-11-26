@@ -50,12 +50,42 @@ export function stepWhale(cell, suit, reverse, rules) {
 }
 
 /**
- * Where a followed-suit trick on `ledSuit` would put the whale:
- * { leaderWins, followerWins } (the led direction, then its opposite).
+ * Walks the whale up to `steps` single steps from `cell` along wind `suit` (reversed if `reverse`),
+ * exactly as the Python sim's move_whale does (R12.4):
+ *  - one step at a time;
+ *  - a step that would leave the chart is blocked: the walk ends there (earlier steps stand);
+ *  - a step that lands on open sea ends the walk there (the whale never carries on past the rim).
+ * With steps = 1 it equals stepWhale. `path` lists the cells landed on in order (empty if the
+ * first step was blocked); `to` is the last of them, or `cell` if none.
+ * @returns {{ to: {x:number,y:number}, path: {x:number,y:number}[], blocked: boolean, stoppedOnRim: boolean, dir: string }}
  */
-export function outcomeCells(cell, ledSuit, rules) {
+export function walkWhale(cell, suit, reverse, steps, rules) {
+  const dir = reverse ? OPPOSITE[suit] : suit;
+  const [dx, dy] = VECTORS[dir];
+  let x = cell.x;
+  let y = cell.y;
+  const path = [];
+  let blocked = false;
+  let stoppedOnRim = false;
+  for (let i = 0; i < steps; i++) {
+    const next = { x: x + dx, y: y + dy };
+    if (isOffChart(next, rules)) { blocked = true; break; }
+    x = next.x;
+    y = next.y;
+    path.push({ x, y });
+    if (isOpenSea(next, rules)) { stoppedOnRim = true; break; }
+  }
+  return { to: { x, y }, path, blocked, stoppedOnRim, dir };
+}
+
+/**
+ * Where a followed-suit trick on `ledSuit` would put the whale:
+ * { leaderWins, followerWins } (the led direction, then its opposite). `steps` is 1, or 2 for a
+ * trick played with the Whale card (a walk, see walkWhale).
+ */
+export function outcomeCells(cell, ledSuit, rules, steps = 1) {
   return {
-    leaderWins: stepWhale(cell, ledSuit, false, rules).to,
-    followerWins: stepWhale(cell, ledSuit, true, rules).to,
+    leaderWins: walkWhale(cell, ledSuit, false, steps, rules).to,
+    followerWins: walkWhale(cell, ledSuit, true, steps, rules).to,
   };
 }

@@ -48,12 +48,37 @@ export function legalCards(hand, lead, rules, tricks, seat) {
   return same.length ? same : [...hand];
 }
 
-/** Every legal action for the seat to act: [{ type: 'play', card }]. Empty when nobody may act. */
+/**
+ * Whether a player of `role` may still play the Whale card (R12.1, R12.2). Only the Whale has it, once a game,
+ * and only if the game has a Whale card at all. `whaleCard` is the card's side ('waiting' | 'breach' | null).
+ */
+export function breachAvailable(role, whaleCard, rules) {
+  return rules.WHALE_CARD === true && role === 'whale' && whaleCard === 'waiting';
+}
+
+/**
+ * The actions for a hand: one plain action per legal card, then (if the Whale card may be played
+ * with it, R12.2) the same cards again with `breach: true`. Plain actions come first and keep
+ * their old shape, so code that ignores the card sees the old list at the front.
+ * @param {string[]} cards   the legal cards
+ * @param {boolean} canBreach
+ */
+export function actionsForCards(cards, canBreach) {
+  const plain = cards.map((card) => ({ type: 'play', card }));
+  return canBreach ? plain.concat(cards.map((card) => ({ type: 'play', card, breach: true }))) : plain;
+}
+
+/**
+ * Every legal action for the seat to act: [{ type: 'play', card }] and, while the Whale holds an
+ * unplayed Whale card, the same cards again as { type: 'play', card, breach: true } (R12.2).
+ * Empty when nobody may act.
+ */
 export function getValidActions(state) {
   const seat = toActOf(state);
   if (seat === null) return [];
   const g = currentGame(state);
-  return legalCards(g.hands[seat], g.lead, g.rules, g.tricks, seat).map((card) => ({ type: 'play', card }));
+  const cards = legalCards(g.hands[seat], g.lead, g.rules, g.tricks, seat);
+  return actionsForCards(cards, breachAvailable(g.roles[seat], g.whaleCard, g.rules));
 }
 
 /**
@@ -83,10 +108,24 @@ export function getPlayBlockReason(state, seat, card) {
   return `You may not lead ${SUIT_NAMES[barred]} twice in a row (wind ban), so ${cardName(card)} cannot be led.`;
 }
 
+/**
+ * Why `seat` may not play the Whale card now, as a sentence addressed to that player, or null if it may.
+ * (Checks only the card: whether the seat may act at all, and which card, is getPlayBlockReason.)
+ */
+export function getBreachBlockReason(state, seat) {
+  const g = currentGame(state);
+  if (!g.rules.WHALE_CARD) return 'There is no Whale card in this game.';
+  if (g.roles[seat] !== 'whale') return 'Only the Whale has the Whale card.';
+  if (g.whaleCard !== 'waiting') return 'The Whale card has already been played this game.';
+  return null;
+}
+
 /** Why an action object is refused, or null. */
 export function getActionBlockReason(state, action) {
-  if (!action || action.type !== 'play') return `Unknown action ${JSON.stringify(action)}; the only action is { type: 'play', card }.`;
+  if (!action || action.type !== 'play') return `Unknown action ${JSON.stringify(action)}; the only action is { type: 'play', card, breach? }.`;
+  if (action.breach !== undefined && typeof action.breach !== 'boolean') return `breach must be true or false, got ${JSON.stringify(action.breach)}.`;
   const seat = toActOf(state);
-  if (seat === null) return getPlayBlockReason(state, -1, action.card);
-  return getPlayBlockReason(state, seat, action.card);
+  const reason = seat === null ? getPlayBlockReason(state, -1, action.card) : getPlayBlockReason(state, seat, action.card);
+  if (reason !== null) return reason;
+  return action.breach === true ? getBreachBlockReason(state, seat) : null;
 }

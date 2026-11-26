@@ -31,7 +31,7 @@
 //   value plus lead retention, minus the card cost. Leading into a shown void is therefore chosen
 //   when the forced result favours it.
 
-import { legalActionsFromView, shownVoids, unknownCards, rngNext } from '../engine/index.js';
+import { legalCardsFromView, actionWithPolicy, shownVoids, unknownCards, rngNext } from '../engine/index.js';
 
 /**
  * Tuning constants (Python names and comments kept). Pass a modified copy to createGreedyModel to
@@ -115,7 +115,7 @@ for (let n = 0; n <= 80; n++) {
 const comb = (n, k) => (k < 0 || k > n ? 0 : COMB[n][k]);
 
 /** Chance that a random `drawn`-card hand from `pool` cards holds none of `banned` given cards. */
-function pAvoid(pool, banned, drawn) {
+export function pAvoid(pool, banned, drawn) {
   if (drawn <= 0 || banned <= 0) return 1.0;
   if (pool - banned < drawn) return 0.0;
   return comb(pool - banned, drawn) / comb(pool, drawn);
@@ -483,6 +483,19 @@ export function createGreedyModel(rules, params = GREEDY_PARAMS) {
     isRim: (cell) => rim[cell] === 1,
     centreDistance: (cell) => centreDist[cell],
     stepCell: (cell, dir) => stepTo[cell * 4 + dir],
+    /**
+     * The cell a walk of `steps` along suit `dir` ends on, step by step as the engine's walkWhale does:
+     * a blocked step ends the walk, so does a step that lands on open sea (R12.4).
+     */
+    walkCell: (cell, dir, steps) => {
+      let c = cell;
+      for (let i = 0; i < steps; i++) {
+        if (stepBlocked[c * 4 + dir]) break;
+        c = stepTo[c * 4 + dir];
+        if (rim[c]) break;
+      }
+      return c;
+    },
   };
 }
 
@@ -505,7 +518,7 @@ export function contextFromView(view, rng) {
   for (const id of view.hand) counts[cardObj(id).suit]++;
   return {
     me,
-    legal: legalActionsFromView(view).map((a) => cardObj(a.card)),
+    legal: legalCardsFromView(view).map(cardObj),
     cell: view.whale.y * N + view.whale.x,
     tricksLeft: view.rules.HAND_SIZE - view.trickNo,
     m0: masks[0],
@@ -527,6 +540,6 @@ export const greedyBot = {
     if (ctx.legal.length === 0) throw new Error('greedy bot: no legal action (not this seat\'s turn?)');
     const model = greedyModelFor(view.rules);
     const card = ctx.lead === null ? model.chooseLead(ctx) : model.chooseFollow(ctx);
-    return { type: 'play', card: card.id };
+    return actionWithPolicy(view, card.id); // the Whale card follows the fixed bot policy (R12.7), as in the Python sim
   },
 };

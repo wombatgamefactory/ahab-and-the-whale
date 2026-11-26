@@ -101,6 +101,8 @@ export function createGame(opts = {}) {
     hands,
     unused,
     whale: startCell(rules), // R1.7
+    whaleCard: rules.WHALE_CARD ? 'waiting' : null, // R12.1: 'waiting' (not yet played) | 'breach' (played, Breach! side up) | null (no card in this game)
+    leadBreach: false, // R12.2: the card led this trick was played with the Whale card
     firstLeader: leader,
     leader, // leader of the current trick
     lead: null, // card led in the current trick, while awaiting the follow
@@ -124,7 +126,8 @@ export function createTournament(opts = {}) {
   const rules = resolveVariants(opts.rules || {});
   checkRoles(roles);
   const rng = makeRng(deriveSeed(seed, 'tournament'));
-  const firstLeader = rngInt(rng, 2); // R7.3: game 1 first leader is random
+  // R7.3: game 1 first leader. Rule book v5: the Whale. (The 'random' value is the v4 rule, kept for the simulator.)
+  const firstLeader = rules.FIRST_LEADER_GAME_1 === 'whale' ? roles.indexOf('whale') : rngInt(rng, 2);
   const game = createGame({ seed: deriveSeed(seed, 'game', 1), roles, rules, firstLeader });
   return {
     kind: 'tournament',
