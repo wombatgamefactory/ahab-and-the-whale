@@ -240,5 +240,27 @@
     "shows": "Cream whale on navy rounded square",
     "use": "Browser tab icon (32px)",
     "source": "rulebook/assets/whale.png"
+  },
+  {
+    "id": "whale-card-wait",
+    "file": "cards/whale-card-wait.webp",
+    "width": 480,
+    "height": 687,
+    "bytes": 41066,
+    "status": "real",
+    "shows": "Move Twice card, waiting side: the whale lurking under Ahab's ship; no text",
+    "use": "The Move Twice card beside the Whale's seat before it is played",
+    "source": "images/double-move-back.png"
+  },
+  {
+    "id": "whale-card-breach",
+    "file": "cards/whale-card-breach.webp",
+    "width": 480,
+    "height": 687,
+    "bytes": 71874,
+    "status": "real",
+    "shows": "Move Twice card, played side: the white whale leaps over Ahab's whaleboat; printed title Move Twice",
+    "use": "The Move Twice card once it has been played (this game)",
+    "source": "images/double-move-front.png"
   }
 ]

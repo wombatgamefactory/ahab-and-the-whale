@@ -11,6 +11,10 @@
 //   winnerRole, winnerSeat, winnerType, reason, whale {x,y} (final cell),
 //   path: [[x,y] x12] whale cell after each trick, cards: [['N7', seat] x24] in play order,
 //   firstLeaderSeat, firstLeaderRole, tricks, seconds
+//   From the Whale card (rule book v5 and v6, 26/11/2026), same schema version, so older records still load:
+//   breachTrick (1-based trick the Whale card was played on, or null: not played) and breachLead
+//   (true: the Whale led with it, false: followed, null: not played). A record WITHOUT breachTrick
+//   is an older game that had no Whale card; it is left out of the Whale card figures.
 // Tournament record: v, date, tid, seats: [type, type], wins [a,b], gamesPlayed, winnerSeat,
 //   winnerType
 
@@ -77,6 +81,13 @@ export function createStatsStore(getStorage = defaultStorage) {
 
 // ---------- recording ----------
 
+/** The Whale card part of a game record: absent when the game had no card (older rules). */
+export function breachFields(g) {
+  if (!g || g.whaleCard === undefined || g.whaleCard === null) return {};
+  const t = (g.tricks || []).find((x) => x.breach);
+  return { breachTrick: t ? t.n : null, breachLead: t ? t.breachSeat === t.leader : null };
+}
+
 /**
  * Turns the session hooks into records. `now` is injectable for tests. The recorder keeps
  * only start times; the record itself is built from the finished game state (info.game).
@@ -106,6 +117,7 @@ export function createRecorder(store, now = () => Date.now()) {
         cards: g.tricks.flatMap((t) => [[t.lead, t.leader], [t.follow, t.follower]]),
         firstLeaderSeat: g.firstLeader,
         firstLeaderRole: g.roles[g.firstLeader],
+        ...breachFields(g),
         tricks: g.tricks.length,
         seconds: gameStartedAt === null ? 0 : Math.max(0, Math.round((now() - gameStartedAt) / 1000)),
       };
@@ -138,6 +150,7 @@ export const CSV_COLUMNS = [
   'first_leader_seat', 'first_leader_role',
   'final_whale_x', 'final_whale_y', 'tricks', 'duration_seconds',
   'whale_path', 'cards', 'card_players',
+  'whale_card_trick', 'whale_card_led',
 ];
 
 export function csvCell(v) {
@@ -156,6 +169,8 @@ export function gameToRow(r) {
     r.path.map(([x, y]) => `${x}:${y}`).join(' '),
     r.cards.map(([c]) => c).join(' '),
     r.cards.map(([, s]) => s + 1).join(' '),
+    r.breachTrick === undefined || r.breachTrick === null ? '' : r.breachTrick,
+    r.breachLead === undefined || r.breachLead === null ? '' : (r.breachLead ? 'led' : 'followed'),
   ];
 }
 
@@ -202,6 +217,17 @@ export function summarise(games, tournaments = [], gridSize = 7) {
     if (g.winnerRole === fl) lead[fl].won++;
     if (g.whale && heat[g.whale.y] && heat[g.whale.y][g.whale.x] !== undefined) heat[g.whale.y][g.whale.x]++;
   }
+  // The Whale card: only games that carry breachTrick had a card (older records did not).
+  const card = { games: 0, used: 0, byTrick: new Array(13).fill(0), led: 0, followed: 0, whaleWonUsed: 0, whaleWonUnused: 0 };
+  for (const g of games) {
+    if (g.breachTrick === undefined) continue;
+    card.games++;
+    if (g.breachTrick === null) { if (g.winnerRole === 'whale') card.whaleWonUnused++; continue; }
+    card.used++;
+    if (g.breachTrick >= 1 && g.breachTrick <= 12) card.byTrick[g.breachTrick]++;
+    if (g.breachLead === true) card.led++; else if (g.breachLead === false) card.followed++;
+    if (g.winnerRole === 'whale') card.whaleWonUsed++;
+  }
   const tWins = {};
   for (const t of tournaments) tWins[t.winnerType] = (tWins[t.winnerType] || 0) + 1;
   return {
@@ -215,6 +241,7 @@ export function summarise(games, tournaments = [], gridSize = 7) {
     heatMax: Math.max(0, ...heat.flat()),
     tournaments: tournaments.length,
     tournamentWinners: tWins,
+    card,
   };
 }
 

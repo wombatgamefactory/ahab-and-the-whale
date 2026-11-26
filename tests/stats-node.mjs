@@ -7,7 +7,7 @@ import { suite } from './lib.mjs';
 import { createController } from '../src/ui/controller.js';
 import {
   createStatsStore, createRecorder, toCsv, csvCell, CSV_COLUMNS, summarise, exportFilename,
-  STORE_KEY, MAX_GAMES,
+  STORE_KEY, MAX_GAMES, breachFields,
 } from '../src/ui/stats-store.js';
 import * as analytics from '../src/ui/analytics.js';
 import { buildReport, logAction, logEvent, _resetLogs, archiveReport, loadArchive, ARCHIVE_MAX, BUG_REPORT_EMAIL } from '../src/ui/bug-report.js';
@@ -129,6 +129,58 @@ function runSession({ seats, mode, seed, roleChoices }, hooks) {
   const odd = toCsv([{ ...data.games[0], reason: 'a,"b"\nc' }]);
   check('csv: awkward value survives parse', parseCsv(odd)[1][col('end_reason')] === 'a,"b"\nc');
   check('filename: ahab-stats-YYYY-MM-DD', exportFilename('csv', new Date(2026, 10, 1)) === 'ahab-stats-2026-11-01.csv');
+}
+
+// ---------- the Whale card in the records (rule book v5) ----------
+{
+  const st = fakeStorage();
+  const store = createStatsStore(() => st);
+  const rec = createRecorder(store);
+  const seen = []; // [expected breachTrick, expected led] taken from the finished game itself
+  const hooks = {
+    onGameStart: (i) => rec.gameStart(i),
+    onCardPlayed() {},
+    onGameEnd: (i) => {
+      rec.gameEnd(i);
+      const t = i.game.tricks.find((x) => x.breach);
+      seen.push([t ? t.n : null, t ? t.breachSeat === t.leader : null]);
+    },
+    onTournamentStart() {}, onTournamentEnd: (i) => rec.tournamentEnd(i),
+  };
+  for (let seed = 1; seed <= 40; seed++) runSession({ seats: [seed % 2 ? 'medium' : 'easy', 'medium'], mode: 'single', seed, roleChoices: ['random', 'random'] }, hooks);
+  const data = store.load();
+  const games = data.games;
+  check('card record: every new game carries breachTrick and breachLead, null when the card was not played', games.length === 40 && games.every((g, i) => g.breachTrick === seen[i][0] && g.breachLead === seen[i][1]));
+  const used = games.filter((g) => g.breachTrick !== null);
+  check('card record: the card is used in a fair share of bot games, on tricks 7 to 12 only, once at most', used.length >= 5 && used.length < 40 && used.every((g) => g.breachTrick >= 7 && g.breachTrick <= 12 && typeof g.breachLead === 'boolean') && games.filter((g) => g.breachTrick === null).every((g) => g.breachLead === null), `${used.length} of 40`);
+  const sum = summarise(games, []);
+  check('card summary: games, used and by-trick counts agree with the records', sum.card.games === 40 && sum.card.used === used.length && sum.card.byTrick.reduce((a, b) => a + b, 0) === used.length && sum.card.led + sum.card.followed === used.length);
+  check('card summary: the Whale wins counted by whether the card was used', sum.card.whaleWonUsed === used.filter((g) => g.winnerRole === 'whale').length && sum.card.whaleWonUnused === games.filter((g) => g.breachTrick === null && g.winnerRole === 'whale').length);
+  // older records (saved before the card existed) still load, count in the totals, and stay out of the card figures
+  const oldRecs = games.map(({ breachTrick, breachLead, ...r }) => r); // eslint-disable-line no-unused-vars
+  const so = summarise(oldRecs, []);
+  check('old records: still summarised, no Whale card figures', so.total === 40 && so.card.games === 0 && so.card.used === 0);
+  const mixed = summarise([...oldRecs, ...games], []);
+  check('mixed old and new records: the card percentage uses new games only', mixed.total === 80 && mixed.card.games === 40 && mixed.card.used === used.length);
+  const old2 = createStatsStore(() => { const f = fakeStorage(); f.setItem(STORE_KEY, JSON.stringify({ v: 1, games: oldRecs, tournaments: [] })); return f; });
+  check('old records: the saved v1 store loads unchanged', old2.load().games.length === 40 && old2.load().games[0].breachTrick === undefined);
+  // CSV
+  const csv = parseCsv(toCsv([...oldRecs.slice(0, 2), ...games]));
+  const col = (name) => CSV_COLUMNS.indexOf(name);
+  check('csv: the Whale card columns exist after the old ones', col('whale_card_trick') === CSV_COLUMNS.length - 2 && col('whale_card_led') === CSV_COLUMNS.length - 1 && CSV_COLUMNS.indexOf('card_players') === col('whale_card_trick') - 1);
+  check('csv: every row has the header width, old rows leave the card columns empty', csv.every((r) => r.length === CSV_COLUMNS.length) && csv[1][col('whale_card_trick')] === '' && csv[1][col('whale_card_led')] === '');
+  const first = games.findIndex((g) => g.breachTrick !== null);
+  check('csv: a game with the card gives the trick and led or followed', csv[3 + first][col('whale_card_trick')] === String(games[first].breachTrick) && csv[3 + first][col('whale_card_led')] === (games[first].breachLead ? 'led' : 'followed'));
+  check('csv: a game without the card has empty card columns', (() => { const j = games.findIndex((g) => g.breachTrick === null); return csv[3 + j][col('whale_card_trick')] === '' && csv[3 + j][col('whale_card_led')] === ''; })());
+  check('breachFields: a game with no card field (older rules) adds nothing', Object.keys(breachFields({ tricks: [] })).length === 0 && Object.keys(breachFields({ whaleCard: null, tricks: [] })).length === 0 && breachFields({ whaleCard: 'waiting', tricks: [] }).breachTrick === null);
+  // tournament games get it too
+  const tst = fakeStorage();
+  const trec = createRecorder(createStatsStore(() => tst));
+  runSession({ seats: ['medium', 'medium'], mode: 'tournament', seed: 9, roleChoices: ['random', 'random'] }, {
+    onGameStart: (i) => trec.gameStart(i), onCardPlayed() {}, onGameEnd: (i) => trec.gameEnd(i), onTournamentStart() {}, onTournamentEnd: (i) => trec.tournamentEnd(i),
+  });
+  const tg = createStatsStore(() => tst).load().games;
+  check('card record: tournament games carry the fields as well', tg.length >= 3 && tg.every((g) => g.breachTrick === null || (g.breachTrick >= 7 && g.breachTrick <= 12)) && tg.every((g) => 'breachTrick' in g));
 }
 
 // ---------- store: blocked / throwing storage ----------
@@ -254,6 +306,11 @@ function runSession({ seats, mode, seed, roleChoices }, hooks) {
   check('bug: controller seats', r.controller.seats[0].type === 'human' && r.controller.seed === 21);
   const d = r.diagnostics;
   check('bug: diagnostics for the human seat', d && d.seat === 0 && d.cards.length === r.game.hands[0].length && Array.isArray(d.legalCards));
+  const wd = (() => {
+    const w = createController({ seats: [{ type: 'human' }, { type: 'easy' }], roleChoices: ['whale', 'ahab'], mode: 'single', seed: 21, names: ['You', 'Easy bot'] });
+    return buildReport({ ctl: w, screen: 'game' }, {}).diagnostics;
+  })();
+  check('bug: the Whale card does not duplicate the legal cards in the diagnostics', wd.legalCards.length > 0 && new Set(wd.legalCards).size === wd.legalCards.length && wd.legalCards.every((c) => wd.cards.some((x) => x.card === c)));
   check('bug: a block reason for each illegal card, null for each legal one', d.cards.every((c) => (d.legalCards.includes(c.card) ? c.blockReason === null : typeof c.blockReason === 'string')));
   check('bug: action log capped at 60, newest kept', r.actionLog.length === 60 && r.actionLog[59].n === 69);
   check('bug: event log has the refusal', r.eventLog.some((e) => e.kind === 'refused-click'));

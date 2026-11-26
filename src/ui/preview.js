@@ -6,36 +6,52 @@
 // the two followed-suit outcomes (leader wins / follower wins) and the text says that a drift
 // reply is decided by the opponent's discard.
 
-import { applyAction, outcomeCells, cardSuit, OPPOSITE } from '../engine/index.js';
-import { moveDir, followPreviewText, leadPreviewText } from './text.js';
+import { applyAction, outcomeCells, walkWhale, cardSuit, OPPOSITE, BREACH_MULTIPLIER } from '../engine/index.js';
+import { moveDir, followPreviewText, leadPreviewText, leadBreachPreviewText } from './text.js';
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 
 /**
  * @param {object} game  the current game state (ctl.game()); the viewer must be the seat to act
  * @param {string} card  a card id the seat holds
- * @returns {null | { kind: 'follow'|'lead', text: string, ghosts: {cell, dir, tone, stays}[] }}
+ * @param {{ breach?: boolean }} [opts]  breach: the Whale card would be played with the card
+ * @returns {null | { kind: 'follow'|'lead', text: string, ghosts: {cell, dir, tone, stays, mid?}[] }}
  *   ghosts: tone 'sure' (certain), 'win' / 'lose' (leader's two possible outcomes);
- *   stays: the step is blocked at the edge, so the ghost sits on the whale's own cell.
+ *   stays: the step is blocked at the edge, so the ghost sits on the whale's own cell;
+ *   mid: a cell the whale passes through on the way (a Whale card walk), drawn smaller.
  */
-export function previewCard(game, card) {
+export function previewCard(game, card, { breach = false } = {}) {
   if (!game || game.phase === 'over') return null;
   if (game.phase === 'follow') {
     const copy = clone(game);
     try {
-      applyAction(copy, { type: 'play', card }, {});
+      applyAction(copy, breach ? { type: 'play', card, breach: true } : { type: 'play', card }, {});
     } catch {
       return null; // an illegal card has no preview
     }
     const t = copy.tricks[copy.tricks.length - 1];
     const dir = moveDir(t);
+    const mids = (t.path || []).slice(0, -1).map((cell) => ({ cell, dir, tone: 'sure', stays: false, mid: true }));
     return {
       kind: 'follow',
       text: followPreviewText(t, card),
-      ghosts: dir ? [{ cell: t.to, dir, tone: 'sure', stays: t.blocked }] : [],
+      ghosts: dir ? [{ cell: t.to, dir, tone: 'sure', stays: t.blocked }, ...mids] : [], // the real destination first
     };
   }
   const suit = cardSuit(card);
+  if (breach) {
+    // The Whale card on a lead: two-step walks for each followed-suit outcome (engine geometry).
+    const win = walkWhale(game.whale, suit, false, BREACH_MULTIPLIER, game.rules);
+    const lose = walkWhale(game.whale, suit, true, BREACH_MULTIPLIER, game.rules);
+    const ghostsOf = (w, tone) => (w.path.length
+      ? w.path.map((cell, i) => ({ cell, dir: w.dir, tone, stays: false, mid: i < w.path.length - 1 }))
+      : [{ cell: game.whale, dir: w.dir, tone, stays: true }]);
+    return {
+      kind: 'lead',
+      text: leadBreachPreviewText(card, win, lose),
+      ghosts: [...ghostsOf(win, 'win'), ...ghostsOf(lose, 'lose')],
+    };
+  }
   const cells = outcomeCells(game.whale, suit, game.rules);
   const same = (a) => a.x === game.whale.x && a.y === game.whale.y;
   return {

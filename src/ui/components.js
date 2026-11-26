@@ -5,7 +5,7 @@
 
 import { cardSuit, cardRank, cardName, SUIT_NAMES, ROLE_NAMES, isOpenSea } from '../engine/index.js';
 import { img, GLYPH_ID, ARROW_ID, FACE_ID } from './assets.js';
-import { ROLE_LABEL, trickSentence, trickHeadline, moveDir } from './text.js';
+import { ROLE_LABEL, trickSentence, trickHeadline, moveDir, stepWord, whaleCardCaption } from './text.js';
 
 export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -66,9 +66,10 @@ export function emptySlot(text) {
  * The sea chart: the board image with a CSS grid laid over its 7x7 cells (17.45% inset,
  * cells 9.3% wide), the whale token, and an empty layer for preview ghosts.
  * opts: from = cell the token is drawn at first (the UI then moves it to `whale`), bump = dir
- * suit to nudge toward when the last step was blocked, mini = static small board.
+ * suit to nudge toward when the last step was blocked, mini = static small board, trail = the last
+ * trick when it was a Move Twice trick: its steps are marked 1, 2 on the cells.
  */
-export function boardHtml(g, { from = null, bump = null, mini = false } = {}) {
+export function boardHtml(g, { from = null, bump = null, mini = false, trail = null } = {}) {
   const n = g.rules.GRID_SIZE;
   const start = from || g.whale;
   const open = isOpenSea(g.whale, g.rules);
@@ -85,17 +86,28 @@ export function boardHtml(g, { from = null, bump = null, mini = false } = {}) {
     + img('board-7x7', { alt: '', cls: 'board__img', label: 'Sea chart' })
     + `<div class="board__grid" aria-hidden="true">${cells}`
     + '<div class="ghosts"></div>'
+    + (trail && !mini ? trailHtml(trail) : '')
     + `<div class="whale${open ? ' whale--open' : ''}" data-x="${g.whale.x}" data-y="${g.whale.y}" data-fx="${start.x}" data-fy="${start.y}" style="transform:translate(${start.x * 100}%,${start.y * 100}%)">`
     + `<div class="whale__inner${bumpVars ? ' whale__inner--bump' : ''}"${bumpVars ? ` style="--bx:${bumpVars[0]};--by:${bumpVars[1]}"` : ''}>`
     + img('whale-token', { alt: 'The whale', cls: 'whale__img', label: 'Whale' })
     + '</div></div></div></div>';
 }
 
+/** The steps of a Move Twice trick: a ring on the cell it left, a numbered badge on each cell it landed on. */
+function trailHtml(t) {
+  if (!t || !t.breach || !t.path || !t.path.length) return '';
+  const at = (c) => `transform:translate(${c.x * 100}%,${c.y * 100}%)`;
+  return '<div class="trail" aria-hidden="true">'
+    + `<span class="trail__from" style="${at(t.from)}"></span>`
+    + t.path.map((c, i) => `<span class="trail__step" style="${at(c)}"><b>${i + 1}</b></span>`).join('')
+    + '</div>';
+}
+
 /** Ghost markers for a preview (see preview.js): where the whale would go. */
 export function ghostsHtml(ghosts, n) {
   return ghosts.map((gh) => {
     const label = gh.stays ? 'stays at the edge' : (gh.tone === 'lose' ? 'if they win' : gh.tone === 'win' ? 'if you win' : 'lands here');
-    return `<span class="ghost ghost--${gh.tone}${gh.stays ? ' ghost--stays' : ''}" title="${esc(`${SUIT_NAMES[gh.dir]}, ${label}`)}" style="transform:translate(${gh.cell.x * 100}%,${gh.cell.y * 100}%)">`
+    return `<span class="ghost ghost--${gh.tone}${gh.stays ? ' ghost--stays' : ''}${gh.mid ? ' ghost--mid' : ''}" title="${esc(`${SUIT_NAMES[gh.dir]}, ${label}`)}" style="transform:translate(${gh.cell.x * 100}%,${gh.cell.y * 100}%)">`
       + `<span class="ghost__dot">${arrowImg(gh.dir, 'ghost__arrow')}</span></span>`;
   }).join('');
 }
@@ -116,6 +128,27 @@ function seatStatus(vm, seat) {
   return bot ? `<span class="thinking">${verb}<i></i><i></i><i></i></span>` : `<strong>${verb}</strong>`;
 }
 
+/**
+ * The Move Twice card (code: the Whale card) beside the Whale's seat: both sides are in the DOM and it turns (CSS) from
+ * data-side to data-to; main.js sets data-side after the first paint so the flip animates.
+ * vm.cardFrom = the side drawn on the previous screen (or null: no flip).
+ */
+export function whaleCardHtml(vm) {
+  const { g } = vm;
+  if (!g.whaleCard) return '';
+  const to = g.whaleCard;
+  const from = vm.cardFrom || to;
+  const cap = whaleCardCaption(to, g.tricks.find((t) => t.breach) || null);
+  const alt = to === 'breach' ? 'Move Twice card, played side up' : 'Move Twice card, waiting side up';
+  return '<div class="seat__card">'
+    + `<div class="wcard" data-side="${from}" data-to="${to}" role="img" aria-label="${alt}"><div class="wcard__inner">`
+    + img('whale-card-wait', { alt: '', cls: 'wcard__face wcard__face--waiting', label: 'Move Twice waits' })
+    + img('whale-card-breach', { alt: '', cls: 'wcard__face wcard__face--breach', label: 'Move Twice' })
+    + '</div></div>'
+    + `<p class="seat__cardtext"><b>${esc(cap.title)}</b><span>${esc(cap.sub)}</span></p>`
+    + '</div>';
+}
+
 export function seatPanelHtml(vm, seat, { showBacks }) {
   const { g, ctl, levels } = vm;
   const role = g.roles[seat];
@@ -130,6 +163,7 @@ export function seatPanelHtml(vm, seat, { showBacks }) {
     + `<div class="seat__name"><strong>${esc(ctl.names[seat])}</strong> ${typeBadge(ctl.seats[seat].type, levels)}</div>`
     + `<div class="seat__role"><b>${esc(ROLE_NAMES[role].replace(/^the /, ''))}</b> <span>${esc(GOAL[role])}</span></div>`
     + '</div>'
+    + (role === 'whale' ? whaleCardHtml(vm) : '')
     + `<div class="seat__side">${backs}<div class="seat__status">${seatStatus(vm, seat)}</div></div>`
     + '</div>';
 }
@@ -158,6 +192,8 @@ export function scoreboardHtml(vm) {
 export function trickHtml(vm) {
   const { g, ctl } = vm;
   const roleOf = (seat) => ROLE_LABEL[g.roles[seat]];
+  const wslot = () => '<div class="trick__slot"><span class="trick__label">Move Twice</span>'
+    + `<span class="wmini">${img('whale-card-breach', { alt: 'The Move Twice card, played side', cls: 'wmini__img', label: 'Move Twice' })}</span></div>`;
   const slot = (seat, card, label) => `<div class="trick__slot">`
     + `<span class="trick__label">${esc(label)}${seat !== null ? ` &middot; ${esc(roleOf(seat))}` : ''}</span>`
     + (card ? cardHtml(card, { cls: 'card--trick' }) : emptySlot('?'))
@@ -165,8 +201,8 @@ export function trickHtml(vm) {
 
   if (g.lead) {
     const f = 1 - g.leader;
-    return `<div class="trick" aria-live="polite"><div class="trick__cards">${slot(g.leader, g.lead, 'Led')}${slot(f, null, 'Follow')}</div>`
-      + `<p class="trick__line">${esc(roleOf(g.leader))} led <b>${esc(SUIT_NAMES[cardSuit(g.lead)])}</b>. ${esc(roleOf(f))} must follow ${esc(SUIT_NAMES[cardSuit(g.lead)])} if able; if not, the leader wins and the follower's discard steers.</p></div>`;
+    return `<div class="trick${g.leadBreach ? ' trick--breach' : ''}" aria-live="polite"><div class="trick__cards">${slot(g.leader, g.lead, 'Led')}${g.leadBreach ? wslot() : ''}${slot(f, null, 'Follow')}</div>`
+      + `<p class="trick__line">${esc(roleOf(g.leader))} led <b>${esc(SUIT_NAMES[cardSuit(g.lead)])}</b>${g.leadBreach ? ' and played <b>Move Twice</b>: this trick moves the whale 2 steps' : ''}. ${esc(roleOf(f))} must follow ${esc(SUIT_NAMES[cardSuit(g.lead)])} if able; if not, the leader wins and the follower's discard steers.</p></div>`;
   }
   const last = g.tricks[g.tricks.length - 1];
   if (!last) {
@@ -175,8 +211,10 @@ export function trickHtml(vm) {
       + `<p class="trick__line">No cards played yet. ${esc(first)} leads the first trick.</p></div>`;
   }
   const dir = moveDir(last);
-  return `<div class="trick trick--done" aria-live="polite"><div class="trick__cards">${slot(last.leader, last.lead, `Trick ${last.n} led`)}${slot(last.follower, last.follow, last.followed ? 'Followed' : 'Discard')}`
-    + (dir ? `<div class="trick__move" title="${esc(SUIT_NAMES[dir])}">${arrowImg(dir, 'trick__arrow')}<span>${esc(SUIT_NAMES[dir])}${last.blocked ? ' (blocked)' : ''}</span></div>` : '')
+  const moveLabel = dir ? `${SUIT_NAMES[dir]}${last.blocked ? ' (blocked)' : (last.breach ? `, ${stepWord(last.steps)}` : '')}` : '';
+  const arrows = dir ? (last.breach && !last.blocked ? arrowImg(dir, 'trick__arrow').repeat(Math.max(1, last.steps)) : arrowImg(dir, 'trick__arrow')) : '';
+  return `<div class="trick trick--done${last.breach ? ' trick--breach' : ''}" aria-live="polite"><div class="trick__cards">${slot(last.leader, last.lead, `Trick ${last.n} led`)}${slot(last.follower, last.follow, last.followed ? 'Followed' : 'Discard')}${last.breach ? wslot() : ''}`
+    + (dir ? `<div class="trick__move" title="${esc(moveLabel)}"><span class="trick__arrows">${arrows}</span><span>${esc(moveLabel)}</span></div>` : '')
     + `</div><p class="trick__line"><b>${esc(trickHeadline(last))}.</b></p></div>`;
 }
 
@@ -185,7 +223,7 @@ export function logHtml(vm) {
   if (!g.tricks.length) return '<h3 class="log__title">Trick log</h3><p class="log__empty">Each trick will be written up here.</p>';
   const items = [...g.tricks].reverse().map((t) => {
     const dir = moveDir(t);
-    return `<li class="log__item"><span class="log__n">${t.n}</span>${dir ? arrowImg(dir, 'log__arrow') : ''}<span class="log__text">${esc(trickSentence(t, g.roles))}</span></li>`;
+    return `<li class="log__item${t.breach ? ' log__item--breach' : ''}"><span class="log__n">${t.n}</span>${dir ? arrowImg(dir, 'log__arrow') : ''}<span class="log__text">${esc(trickSentence(t, g.roles))}</span></li>`;
   }).join('');
   return `<h3 class="log__title">Trick log</h3><ol class="log__list" reversed>${items}</ol>`;
 }
@@ -214,7 +252,23 @@ export function handHtml(vm) {
       label: playable && vm.myTurn ? `${cardName(card)}, playable` : `${cardName(card)}, cannot play now: ${reason}`,
     });
   }).join('');
-  return `<div class="hand" style="--n:${cards.length}" role="group" aria-label="Your hand, sorted by suit">${body}</div>`;
+  return `<div class="hand${vm.breachOn ? ' hand--breach' : ''}" style="--n:${cards.length}" role="group" aria-label="Your hand, sorted by suit">${body}</div>`;
+}
+
+/**
+ * The Move Twice switch above the human Whale's hand. Shown while the card is still waiting
+ * (so the hand does not jump about), live on the Whale's own turn only. vm.canBreach is the
+ * engine's view.canBreach; vm.breachOn the UI state (always off when it cannot be used).
+ */
+export function breachToggleHtml(vm) {
+  const { g, shown } = vm;
+  if (shown === null || g.roles[shown] !== 'whale' || g.whaleCard !== 'waiting' || g.phase === 'over') return '';
+  const on = vm.breachOn;
+  const title = vm.canBreach ? 'Play Move Twice with the card you choose, once this game' : 'You can play Move Twice on your turn';
+  return `<button type="button" class="breach${on ? ' is-on' : ''}${vm.canBreach ? '' : ' is-idle'}" data-action="toggle-breach" aria-pressed="${on ? 'true' : 'false'}" aria-disabled="${vm.canBreach ? 'false' : 'true'}" title="${esc(title)}">`
+    + '<span class="breach__box" aria-hidden="true"></span>'
+    + '<span class="breach__text">Play Move Twice: this trick moves the whale 2 steps</span>'
+    + `<span class="breach__state">${on ? 'On' : 'Off'}</span></button>`;
 }
 
 // ---------- overlays ----------
@@ -239,6 +293,13 @@ function whyLine(result) {
   return result.winnerRole === 'ahab'
     ? 'The whale ended inside harpoon range: Ahab wins.'
     : 'The whale ended out on the open sea: the Whale wins.';
+}
+
+/** "Move Twice card: played on trick 9, the whale moved 2 steps." or "... not played." */
+function endCardLine(g) {
+  const t = g.tricks.find((x) => x.breach);
+  if (!t) return 'Move Twice card: not played this game.';
+  return `Move Twice card: played on trick ${t.n}${t.steps === 0 ? ', but the whale was at the edge and stayed put' : `, the whale moved ${stepWord(t.steps)}`}.`;
 }
 
 /** The game-over panel (single game, or a tournament game with more to play). */
@@ -266,6 +327,7 @@ export function gameEndHtml(vm) {
     role: r.winnerRole,
     body: `<p class="end__line">${sub} ${esc(whyLine(r))}</p>`
       + `<div class="end__board">${boardHtml(g, { mini: true })}</div>`
+      + (g.whaleCard ? `<p class="end__card">${esc(endCardLine(g))}</p>` : '')
       + `<p class="end__seats">${[0, 1].map((s) => `<span>${esc(ctl.names[s])} ${typeBadge(ctl.seats[s].type, levels)} <em>${esc(ROLE_LABEL[g.roles[s]])}</em></span>`).join('')}</p>`
       + (t ? scoreboardHtml(vm) : ''),
     buttons,
@@ -282,7 +344,7 @@ export function tournamentEndHtml(vm) {
   const heading = humans === 1 ? (humanWon ? 'You win the tournament!' : `${esc(ctl.names[w])} wins the tournament`) : `${esc(ctl.names[w])} wins the tournament`;
   const rows = t.history.map((h) => {
     const wr = ROLE_LABEL[h.winnerRole];
-    return `<li>Game ${h.gameNo}: <b>${esc(ctl.names[h.winnerSeat])}</b> won as ${esc(wr)} <span>(whale ${isOpenSea(h.whale, t.rules) ? 'on the open sea' : 'in harpoon range'})</span></li>`;
+    return `<li>Game ${h.gameNo}: <b>${esc(ctl.names[h.winnerSeat])}</b> won as ${esc(wr)} <span>(whale ${isOpenSea(h.whale, t.rules) ? 'on the open sea' : 'in harpoon range'}${h.breachTrick === undefined ? '' : `, Move Twice card ${h.breachTrick ? `on trick ${h.breachTrick}` : 'not played'}`})</span></li>`;
   }).join('');
   const last = g.result;
   return endShell({

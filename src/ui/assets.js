@@ -14,6 +14,8 @@ const BUILT_IN = {
   'hero-square': 'hero/hero-square.jpg',
   'board-7x7': 'board/board-7x7.jpg',
   'card-back': 'cards/card-back.jpg',
+  'whale-card-wait': 'cards/whale-card-wait.webp',
+  'whale-card-breach': 'cards/whale-card-breach.webp',
   'suit-north-face': 'cards/face-north.webp',
   'suit-east-face': 'cards/face-east.webp',
   'suit-south-face': 'cards/face-south.webp',

@@ -105,6 +105,7 @@ async function openStats(page) {
   check('stats from end panel: 2 games played', /2<\/b> games played|2 games played/.test(await page.innerHTML('.dialog .st__lead')) || /2\s+games played/.test(await page.textContent('.dialog .st__lead')), await page.textContent('.dialog .st__lead'));
   check('stats: matchup table has a row per pairing with counts', (await page.locator('.st__table').first().locator('tbody tr').count()) >= 1);
   check('stats: small sample flagged', (await page.locator('.st__small').count()) > 0);
+  check('stats: the Move Twice card line (used in X% of games, with the counts)', /Move Twice card used in \d+% of games \(\d+ of 2\)/.test(await page.textContent('.st__cardline')), await page.textContent('.dialog .st'));
   check('stats: heatmap is 7x7 with 2 games', (await page.locator('.heat__cell').count()) === 49 && (await page.$$eval('.heat__cell', (c) => c.reduce((a, x) => a + (Number(x.textContent) || 0), 0))) === 2);
   await page.keyboard.press('Escape');
   await page.click('.end [data-action=new]');
@@ -123,9 +124,11 @@ async function openStats(page) {
   check('export: csv filename', /^ahab-stats-\d{4}-\d{2}-\d{2}\.csv$/.test(csvDl.suggestedFilename()), csvDl.suggestedFilename());
   const csv = fs.readFileSync(await csvDl.path(), 'utf8').trim().split('\n');
   check('export: csv has header + one row per game', csv.length === games + 1 && csv[0].startsWith('date,mode,tournament_id'), `${csv.length}`);
+  check('export: csv carries the Whale card columns, one value pair per row', csv[0].endsWith(',whale_card_trick,whale_card_led') && csv.slice(1).every((r) => /,(\d+,(led|followed)|,)$/.test(r)), csv[0].slice(-60));
   const [jsonDl] = await Promise.all([page.waitForEvent('download'), page.click('[data-action=export-json]')]);
   const json = JSON.parse(fs.readFileSync(await jsonDl.path(), 'utf8'));
   check('export: json has every game and the tournament', json.games.length === games && json.tournaments.length === 1 && /\.json$/.test(jsonDl.suggestedFilename()));
+  check('export: json games carry breachTrick (a trick number, or null)', json.games.every((g) => g.breachTrick === null || (g.breachTrick >= 7 && g.breachTrick <= 12)));
 
   // analytics
   const calls = await events(page);
@@ -232,6 +235,31 @@ async function openStats(page) {
   await playBots(page, { t0: 'easy', t1: 'easy', mode: 'single' });
   await finish(page, 'single');
   check('no gtag: game completes', (await page.locator('.end').count()) === 1);
+  await page.close();
+}
+
+// ---------- stats saved by the earlier version (no Whale card fields) still load ----------
+{
+  const OLD = { v: 1, date: '2026-11-02T12:00:00.000Z', mode: 'single', tid: null, gameNo: null, seats: [{ type: 'human', role: 'ahab' }, { type: 'medium', role: 'whale' }], winnerRole: 'whale', winnerSeat: 1, winnerType: 'medium', reason: 'end', whale: { x: 0, y: 3 }, path: [[4, 3], [4, 3], [3, 3], [3, 3], [3, 3], [3, 3], [3, 3], [3, 3], [2, 3], [1, 3], [0, 3], [0, 3]], cards: Array.from({ length: 24 }, (_, i) => ['N1', i % 2]), firstLeaderSeat: 0, firstLeaderRole: 'ahab', tricks: 12, seconds: 300 };
+  const page = await newPage();
+  await page.goto(`${BASE}?botdelay=0`);
+  await page.waitForSelector('#setup-form');
+  await page.evaluate((o) => localStorage.setItem('ahab-stats-v1', JSON.stringify({ v: 1, games: [o], tournaments: [] })), OLD); // what the earlier version saved
+  await page.goto(`${BASE}?botdelay=0`);
+  await page.waitForSelector('#setup-form');
+  await openStats(page);
+  check('old stats: a saved game from before the Whale card shows on the stats screen', /1<\/b> game played|1\s+game played/.test(await page.textContent('.dialog .st__lead')) && (await page.locator('.st__cardline').count()) === 0, await page.textContent('.dialog .st__lead'));
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-action=export-csv]')]);
+  const rows = fs.readFileSync(await dl.path(), 'utf8').trim().split('\n');
+  check('old stats: the CSV export still works, the old row has empty Whale card columns', rows.length === 2 && rows[1].split(',').length === rows[0].split(',').length && rows[1].endsWith(',,'), rows[1].slice(-40));
+  await page.keyboard.press('Escape');
+  await playBots(page, { t0: 'easy', t1: 'easy', mode: 'single' });
+  await finish(page, 'single');
+  await page.click('.end [data-action=open-stats]');
+  await page.waitForSelector('.dialog .st');
+  check('old stats: after a new game both are counted, and the card figure uses the new game only', /2\s+games played/.test(await page.textContent('.dialog .st__lead')) && /Move Twice card used in \d+% of games \(\d of 1\)/.test(await page.textContent('.st__cardline')), await page.textContent('.dialog .st'));
+  const raw = await page.evaluate(() => JSON.parse(localStorage.getItem('ahab-stats-v1')));
+  check('old stats: the old record is kept as it was, the new one has the fields', raw.games.length === 2 && raw.games[0].breachTrick === undefined && 'breachTrick' in raw.games[1] && raw.v === 1);
   await page.close();
 }
 

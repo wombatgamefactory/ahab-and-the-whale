@@ -10,7 +10,7 @@
 // No backend: the report is downloaded as a JSON file and a copy is kept in a small
 // localStorage archive (<= 20) for re-download. Set BUG_REPORT_EMAIL to show a mailto link.
 
-import { getPlayBlockReason, legalActionsFromView, viewFor } from '../engine/index.js';
+import { getPlayBlockReason, legalCardsFromView, viewFor } from '../engine/index.js';
 
 export const BUG_REPORT_EMAIL = 'info@wombatgamefactory.com'; // the public contact address; the mailto link is hidden if this is empty
 export const SCHEMA_VERSION = 1;
@@ -90,7 +90,7 @@ function diagnostics(state, ctl) {
   const seat = diagnosticSeat(ctl);
   const game = state.kind === 'tournament' ? state.game : state;
   const view = viewFor(state, seat);
-  const legal = legalActionsFromView(view).map((a) => a.card);
+  const legal = legalCardsFromView(view);
   return {
     seat,
     seatType: ctl.seats[seat].type,

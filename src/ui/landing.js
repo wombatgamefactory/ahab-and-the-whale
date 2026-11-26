@@ -5,7 +5,9 @@
 import { assetUrl, img } from './assets.js';
 import { esc, arrowImg, windGlyph } from './components.js';
 
-export const RULEBOOK_URL = 'rules/ahab-and-the-whale-rule-book-v4.pdf';
+// The one place that names the bundled rule book: change this line (and the file in rules/) for a new version.
+export const RULEBOOK_URL = 'rules/ahab-and-the-whale-rule-book-v6.pdf';
+export const RULEBOOK_VERSION = (/-(v\d+)\.pdf$/.exec(RULEBOOK_URL) || [])[1] || '';
 
 export const DEFAULT_SETUP = {
   types: ['human', 'easy'],
@@ -25,7 +27,7 @@ export function howToPlayHtml() {
   return `<div class="how">
     <p class="how__lead">Twelve tricks. One whale. Every trick drags the whale one step across the sea chart.</p>
     <ol class="how__steps">
-      <li><h3>Lead</h3><p>The leader plays any card. Its suit is the <b>wind</b> that blows: it picks the line the whale moves along.</p>
+      <li><h3>Lead</h3><p>The leader plays any card. Its suit is the <b>wind</b> that blows: it picks the line the whale moves along. The Whale leads the first trick of every game.</p>
         <ul class="how__winds" aria-label="The four winds">${wind('N', 'North, up')}${wind('E', 'East, right')}${wind('S', 'South, down')}${wind('W', 'West, left')}</ul></li>
       <li><h3>Follow</h3><p>The other player must play the led wind if they can. The higher card wins. If they have none, they play any card and the <b>leader wins</b>. There are no trumps.</p></li>
       <li><h3>Move the whale</h3>
@@ -34,11 +36,13 @@ export function howToPlayHtml() {
           <tr><td>The follower won</td><td>The <b>opposite</b> way to the led wind</td></tr>
           <tr><td>Drift: the follower could not follow</td><td>The way of the wind the follower <b>discarded</b></td></tr>
         </tbody></table>
-        <p class="how__note">One step only. If a step would leave the chart, the whale stays put. The winner leads next.</p></li>
+        <p class="how__note">One step only (two with the Move Twice card, below). If a step would leave the chart, the whale stays put. The winner leads next.</p></li>
       <li><h3>Drift</h3><p>When you cannot follow you lose the trick, but you steer: the whale goes the way of the wind on the card you throw. Sometimes the best card to lose is the one that points the right way.</p></li>
+      <li><h3>The Move Twice card</h3><p>The Whale takes the Move Twice card face down at the start of each game. Once a game, they may play it with a card, leading or following, and turn it face up. That trick moves the whale <b>2 steps</b> instead of 1, the way the trick sends it. (Here, switch <b>Move Twice</b> on, then play your card.) If Ahab wins the trick, the whale moves 2 steps his way. If the Whale leads with it, Ahab sees it before he plays.</p>
+        <p class="how__note">Each step obeys the edge rule, and a Move Twice trick stops as soon as a step lands on the open sea. The card stays face up, showing <b>Move Twice</b>, and cannot be played again this game. Ahab has no such card.</p></li>
       <li><h3>Caught or free</h3><p>Only the whale's cell after trick 12 counts. Inside the inner 5&times;5 <b>harpoon range</b>, Ahab wins. On the outer ring of <b>open sea</b>, the Whale wins. The whale can touch the open sea earlier and be dragged back.</p></li>
     </ol>
-    <p class="how__tournament"><b>First to 3:</b> play up to five games. Roles swap every game, and the score belongs to the seat, not the role.</p>
+    <p class="how__tournament"><b>First to 3:</b> play up to five games. Roles swap every game, the Move Twice card passes to the new Whale face down, and the score belongs to the seat, not the role.</p>
     <p class="how__link"><a href="${RULEBOOK_URL}" target="_blank" rel="noopener" data-action="rulebook">Read the full rule book (PDF)</a></p>
   </div>`;
 }
@@ -83,7 +87,7 @@ export function landingHtml(levels, setup = DEFAULT_SETUP, message = '') {
         <p class="hero__kicker">After Herman Melville's <i>Moby-Dick</i></p>
         <h1 class="hero__title">Ahab <span>and the</span> Whale</h1>
         <p class="hero__hook">The suit you lead is the wind that blows.</p>
-        <p class="hero__sub">A two-player trick-taking duel on a sea chart. Lead and win, the whale goes forward. Lead and lose, it goes backwards.</p>
+        <p class="hero__sub">A two-player trick-taking duel on a sea chart. Lead and win, the whale goes forward. Lead and lose, it goes backwards. And once a game, the Whale can play Move Twice.</p>
       </div>
     </header>
     <ul class="stats" aria-label="At a glance">
@@ -98,7 +102,7 @@ export function landingHtml(levels, setup = DEFAULT_SETUP, message = '') {
         <fieldset class="modeform">
           <legend>Mode</legend>
           <label class="radio"><input type="radio" name="mode" value="single"${setup.mode === 'single' ? ' checked' : ''}> <span><b>Single game</b> One hand of twelve tricks, about ten minutes.</span></label>
-          <label class="radio"><input type="radio" name="mode" value="tournament"${setup.mode === 'tournament' ? ' checked' : ''}> <span><b>First to 3</b> Up to five games, roles swap every game.</span></label>
+          <label class="radio"><input type="radio" name="mode" value="tournament"${setup.mode === 'tournament' ? ' checked' : ''}> <span><b>First to 3</b> Up to five games, roles swap every game and the Move Twice card resets.</span></label>
         </fieldset>
         <p class="hint">Set both seats to bots to watch a game. Set both to Human to pass and play on one device.</p>
         <p class="form-msg" role="alert">${esc(message)}</p>
@@ -111,7 +115,7 @@ export function landingHtml(levels, setup = DEFAULT_SETUP, message = '') {
     </section>
     <footer class="footer">
       <span><b>Dean Morris</b> &middot; Wombat Game Factory &middot; London, UK</span>
-      <span>Rule book v4 &middot; Prototype art</span>
+      <span>Rule book ${RULEBOOK_VERSION} &middot; Prototype art</span>
     </footer>
   </div>`;
 }

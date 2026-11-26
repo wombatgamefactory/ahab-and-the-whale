@@ -29,7 +29,7 @@ import { previewCard } from './preview.js';
 import { trickSentence, moveDir } from './text.js';
 import {
   esc, boardHtml, ghostsHtml, legendHtml, seatPanelHtml, scoreboardHtml, trickHtml, logHtml,
-  handHtml, handoffHtml, gameEndHtml, tournamentEndHtml, endBarHtml, statusHtml,
+  handHtml, breachToggleHtml, handoffHtml, gameEndHtml, tournamentEndHtml, endBarHtml, statusHtml,
 } from './components.js';
 import {
   landingHtml, howToPlayHtml, syncSetupForm, readSetup, defaultNames, DEFAULT_SETUP,
@@ -81,11 +81,12 @@ const ui = {
   preview: null, // the card whose preview is on show
   note: '', // refusal text under the hand
   endClosed: false, // "Look at the board" closed the end panel
+  breach: false, // the human Whale's switch: play the Whale card with the next card (UI only; the engine holds the card)
   wantHandFocus: false, // a keyboard player just played: give focus back to the hand on their next turn
   dialog: null, // 'rules' | 'stats' | null
   opener: null,
 };
-const shown = { sid: -1, gameNo: -1, trickNo: -1, whale: null }; // what the board last drew
+const shown = { sid: -1, gameNo: -1, trickNo: -1, whale: null, card: null }; // what the board last drew (card = the Whale card's side)
 
 // ---------- sessions ----------
 function freshSeed() {
@@ -141,8 +142,8 @@ function startSession(setup) {
   lastSetup = setup;
   setupMessage = '';
   sid += 1;
-  Object.assign(ui, { selected: null, preview: null, note: '', endClosed: false, wantHandFocus: false });
-  Object.assign(shown, { sid: -1, gameNo: -1, trickNo: -1, whale: null });
+  Object.assign(ui, { selected: null, preview: null, note: '', endClosed: false, wantHandFocus: false, breach: false });
+  Object.assign(shown, { sid: -1, gameNo: -1, trickNo: -1, whale: null, card: null });
   announcedTrick = 0;
   processedEvents = ctl.lastEvents;
   ctl.subscribe(onChange);
@@ -158,6 +159,7 @@ function onChange() {
     ui.note = '';
     ui.selected = null;
     ui.preview = null;
+    ui.breach = false; // the switch is for one card: it is off again after every move
     fireHooks(processedEvents);
   }
   render();
@@ -197,9 +199,15 @@ function buildVm() {
   const reasons = new Map();
   if (shownSeat !== null) for (const c of g.hands[shownSeat]) reasons.set(c, getPlayBlockReason(ctl.state, shownSeat, c));
   const me = shownSeat !== null ? shownSeat : 0;
+  const myTurn = shownSeat !== null && g.phase !== 'over' && ctl.toAct() === shownSeat;
+  // The Whale card switch: the engine's own flag says whether this seat may play the card now.
+  const canBreach = myTurn && ctl.view(shownSeat).canBreach === true;
+  const sameScreen = shown.sid === sid && shown.gameNo === gameNo();
   return {
-    ctl, g, ui, reasons, levels: botLevels(), shown: shownSeat, me, opp: 1 - me,
-    myTurn: shownSeat !== null && g.phase !== 'over' && ctl.toAct() === shownSeat,
+    ctl, g, ui, reasons, levels: botLevels(), shown: shownSeat, me, opp: 1 - me, myTurn,
+    canBreach,
+    breachOn: canBreach && ui.breach,
+    cardFrom: sameScreen && shown.card ? shown.card : null, // the Whale card's side on the last screen, so it can flip
   };
 }
 
@@ -218,9 +226,11 @@ function gameHtml(vm) {
   const board = boardHtml(g, {
     from: animate ? shown.whale : null,
     bump: animate && last && last.blocked ? moveDir(last) : null,
+    trail: last && last.breach ? last : null, // a Whale card trick stays marked on the chart until the next trick
   });
   const handBlock = sh === null ? '' : `<div class="handbox">
       <p class="handbox__title">${esc(c.seats.filter((s) => s.type === 'human').length === 2 ? `${c.names[sh]}'s hand` : 'Your hand')} <span>sorted by suit</span></p>
+      ${breachToggleHtml(vm)}
       <div class="hand-wrap">${handHtml(vm)}</div>
       <p class="preview" id="preview" aria-live="polite"></p>
       <p class="note" id="note" role="status">${esc(ui.note)}</p>
@@ -286,17 +296,37 @@ function focusOverlay(hadOverlay) {
   if (btn) btn.focus({ preventScroll: false });
 }
 
-/** Moves the token from where it was last drawn to where the engine says it is (CSS transition). */
+const cellMove = (c) => `translate(${c.x * 100}%,${c.y * 100}%)`;
+
+/**
+ * Moves the token from where it was last drawn to where the engine says it is (CSS transition),
+ * and turns the Whale card over if it was played since the last screen. A Whale card trick walks
+ * the token one step at a time so both steps can be seen.
+ */
 function syncWhale(g) {
   const tok = app.querySelector('.board:not(.board--mini) .whale');
   if (tok) {
     const { x, y } = g.whale;
     if (tok.dataset.fx !== String(x) || tok.dataset.fy !== String(y)) {
+      const last = g.tricks[g.tricks.length - 1];
+      const walk = last && last.breach && Array.isArray(last.path) && last.path.length > 1
+        && tok.dataset.fx === String(last.from.x) && tok.dataset.fy === String(last.from.y);
       void tok.offsetWidth; // commit the starting position so the change animates
-      tok.style.transform = `translate(${x * 100}%,${y * 100}%)`;
+      if (walk) {
+        tok.style.transitionDuration = '0.32s';
+        tok.style.transform = cellMove(last.path[0]);
+        setTimeout(() => { if (tok.isConnected) tok.style.transform = cellMove(last.path[last.path.length - 1]); }, 340);
+      } else {
+        tok.style.transform = cellMove({ x, y });
+      }
     }
   }
-  Object.assign(shown, { sid, gameNo: gameNo(), trickNo: g.trickNo, whale: { x: g.whale.x, y: g.whale.y } });
+  const wc = app.querySelector('.wcard');
+  if (wc && wc.dataset.side !== wc.dataset.to) {
+    void wc.offsetWidth; // the card is drawn on its old side first, then turned
+    wc.dataset.side = wc.dataset.to;
+  }
+  Object.assign(shown, { sid, gameNo: gameNo(), trickNo: g.trickNo, whale: { x: g.whale.x, y: g.whale.y }, card: g.whaleCard || null });
 }
 
 function announce(vm) {
@@ -317,7 +347,7 @@ function refreshPreview(vm = ctl && buildVm()) {
   const layer = app.querySelector('.board:not(.board--mini) .ghosts');
   if (!layer || !text) return;
   const card = vm.myTurn ? (ui.preview || ui.selected) : null;
-  const p = card && vm.g.hands[vm.shown].includes(card) && vm.reasons.get(card) === null ? previewCard(vm.g, card) : null;
+  const p = card && vm.g.hands[vm.shown].includes(card) && vm.reasons.get(card) === null ? previewCard(vm.g, card, { breach: vm.breachOn }) : null;
   layer.innerHTML = p ? ghostsHtml(p.ghosts, vm.g.rules.GRID_SIZE) : '';
   text.textContent = p ? p.text : (vm.myTurn ? PREVIEW_HINT : '');
   text.classList.toggle('preview--on', !!p);
@@ -351,8 +381,32 @@ function handleCard(card) {
     ui.note = '';
     return refreshPreview();
   }
-  const res = ctl.play({ type: 'play', card });
+  const withCard = buildVm().breachOn; // the switch only counts on the Whale's own turn
+  const res = ctl.play(withCard ? { type: 'play', card, breach: true } : { type: 'play', card });
   if (!res.ok) { ui.note = res.error; logEvent('refused-play', `${card}: ${res.error}`); render(); }
+}
+
+/** The Whale card switch: updates the button, the hand's highlight and the preview in place (no re-render, so focus stays). */
+function toggleBreach() {
+  if (!ctl) return;
+  const vm = buildVm();
+  if (!vm.canBreach) { ui.note = 'You can play Move Twice on your own turn.'; const n = app.querySelector('#note'); if (n) n.textContent = ui.note; return; }
+  ui.breach = !ui.breach;
+  ui.note = '';
+  const on = ui.breach;
+  const btn = app.querySelector('[data-action="toggle-breach"]');
+  if (btn) {
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.classList.toggle('is-on', on);
+    const st = btn.querySelector('.breach__state');
+    if (st) st.textContent = on ? 'On' : 'Off';
+  }
+  const hand = app.querySelector('.hand');
+  if (hand) hand.classList.toggle('hand--breach', on);
+  const n = app.querySelector('#note');
+  if (n) n.textContent = '';
+  refreshPreview();
+  live.textContent = on ? 'Move Twice on: this trick moves the whale 2 steps.' : 'Move Twice off.';
 }
 
 // ---------- bots ----------
@@ -441,7 +495,8 @@ document.addEventListener('click', (e) => {
   const action = el.dataset.action;
   switch (action) {
     case 'play': handleCard(el.dataset.card); break;
-    case 'reveal': if (ctl) ctl.reveal(Number(el.dataset.seat)); break;
+    case 'toggle-breach': toggleBreach(); break;
+    case 'reveal': if (ctl) { ui.breach = false; ctl.reveal(Number(el.dataset.seat)); } break;
     case 'next-game': if (ctl && ctl.canStartNextGame()) ctl.startNextGame(); break;
     case 'again': startSession(lastSetup); break;
     case 'new': setupMessage = ''; renderLanding(lastSetup); break;
