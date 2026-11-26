@@ -14,8 +14,8 @@
 //  8. controller: medium v hard single game and tournament through the controller, no refusals.
 //  9. the Whale card (rule book v5, R12.7): every level applies the fixed Whale-card policy (a port of the Python
 //     sim's token policy) after choosing its card: Medium picks the same card AND card flag as the Python GreedyBot at
-//     every decision of tests/fixtures/python-greedy-decisions-whale-card.json (generator:
-//     web-game-docs/conformance/make-fixtures-v2.py); the policy equals an independent transliteration of the Python
+//     every decision of tests/fixtures/python-greedy-decisions-whale-card.json (generated from
+//     the Python simulator); the policy equals an independent transliteration of the Python
 //     code over random positions; Ahab never breaches; Hard's rollout policy (rollout_card) equals the engine's.
 // Semantics: PERMANENTLY GREEN. Exit 1 on any failure.
 

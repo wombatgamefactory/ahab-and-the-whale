@@ -261,8 +261,9 @@ const SCREENS = [
 
 // =====================================================================================
 await scenario('Static check: referenced paths match file names exactly (Pages is case-sensitive)', async () => {
-  const exact = new Set(tracked);
-  const lower = new Map(tracked.map((f) => [f.toLowerCase(), f]));
+  const known = [...tracked, ...untracked]; // files to be published: tracked plus new, un-ignored ones
+  const exact = new Set(known);
+  const lower = new Map(known.map((f) => [f.toLowerCase(), f]));
   const bad = [];
   let refs = 0;
   const verify = (from, ref) => {
@@ -294,7 +295,7 @@ await scenario('Static check: referenced paths match file names exactly (Pages i
   }
   check(`${refs} references checked, every one an exact-case match for a tracked file`, bad.length === 0, bad.slice(0, 6).join('; '));
   check('assets/manifest.json has no absolute or Windows paths', manifestAbs === 0, `${manifestAbs} entries`);
-  const upper = tracked.filter((f) => /[A-Z]/.test(f));
+  const upper = tracked.filter((f) => /[A-Z]/.test(f) && !/^(README|LICENSE)(\.md)?$/.test(f));
   check('tracked file names are lowercase (nothing relies on case)', upper.length === 0, upper.slice(0, 5).join(', '));
 });
 
@@ -680,7 +681,7 @@ await scenario('Rules dialog and rule book PDF', async () => {
   await page.waitForSelector('#setup-form');
   await page.click('.topnav [data-action=open-rules]');
   await page.waitForSelector('.dialog');
-  check('rules dialog opens with its heading and five steps', /How to play/.test(await page.textContent('.dialog h2')) && (await page.locator('.dialog .how__steps > li').count()) === 5);
+  check('rules dialog opens with its heading and six steps', /How to play/.test(await page.textContent('.dialog h2')) && (await page.locator('.dialog .how__steps > li').count()) === 6);
   check('dialog is modal (page behind is inert) and focus is inside it', await page.evaluate(() => document.getElementById('app').inert && !!document.activeElement.closest('.dialog')));
   await shot(page, 'rules-dialog');
   await audit(page, 'rules dialog 1280');
@@ -803,6 +804,7 @@ await scenario('Keyboard play', async () => {
     if ((await page.locator('.log__item').count()) > before) played++;
   }
   check('four tricks played with Enter / Space on focused cards', played === 4, `${played}`);
+  await page.waitForFunction(() => !!document.activeElement.closest && !!document.activeElement.closest('.hand'), null, { timeout: 4000 }).catch(() => {}); // the bot's reply takes a moment
   const holds = await page.evaluate(() => !!document.activeElement.closest && !!document.activeElement.closest('.hand'));
   check('after a bot reply, focus returns to a legal card in the hand', holds);
   await page.keyboard.press('Escape');

@@ -114,9 +114,9 @@ export function getPlayBlockReason(state, seat, card) {
  */
 export function getBreachBlockReason(state, seat) {
   const g = currentGame(state);
-  if (!g.rules.WHALE_CARD) return 'There is no Whale card in this game.';
-  if (g.roles[seat] !== 'whale') return 'Only the Whale has the Whale card.';
-  if (g.whaleCard !== 'waiting') return 'The Whale card has already been played this game.';
+  if (!g.rules.WHALE_CARD) return 'There is no Move Twice card in this game.';
+  if (g.roles[seat] !== 'whale') return 'Only the Whale has the Move Twice card.';
+  if (g.whaleCard !== 'waiting') return 'The Move Twice card has already been played this game.';
   return null;
 }
 

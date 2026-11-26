@@ -6,7 +6,7 @@ import { assetUrl, img } from './assets.js';
 import { esc, arrowImg, windGlyph } from './components.js';
 
 // The one place that names the bundled rule book: change this line (and the file in rules/) for a new version.
-export const RULEBOOK_URL = 'rules/ahab-and-the-whale-rule-book-v6.pdf';
+export const RULEBOOK_URL = 'rules/ahab-and-the-whale-rule-book-v7.pdf';
 export const RULEBOOK_VERSION = (/-(v\d+)\.pdf$/.exec(RULEBOOK_URL) || [])[1] || '';
 
 export const DEFAULT_SETUP = {

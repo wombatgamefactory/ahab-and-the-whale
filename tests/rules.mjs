@@ -1,5 +1,5 @@
 // rules.mjs - one check (or a few) per numbered rule (R1.1 ... R12) the engine implements.
-// R2.4 / R7.3 (the Whale leads) and R12 (the Whale card) are rule book v5; see web-game-docs/rules-spec-v2.md.
+// R2.4 / R7.3 (the Whale leads) and R12 (the Whale card) are rule book v5 and later.
 // Semantics: PERMANENTLY GREEN. A red line is a regression. Exit 1 on any failure.
 
 import {
@@ -299,7 +299,7 @@ const bre = (card) => ({ type: 'play', card, breach: true });
   check('R12.1 the card is in the view of both seats (public)', viewFor(g, 0).whaleCard === 'waiting' && viewFor(g, 1).whaleCard === 'waiting');
   check('R12.1 WHALE_CARD false: no card, nothing offered, a breach is refused', (() => {
     const h = scenario({ hands: [['E1'], ['E9']], leader: 1, rules: { WHALE_CARD: false } });
-    return h.whaleCard === null && getValidActions(h).every((a) => !a.breach) && /no Whale card/.test(getActionBlockReason(h, bre('E9')));
+    return h.whaleCard === null && getValidActions(h).every((a) => !a.breach) && /no Move Twice card/.test(getActionBlockReason(h, bre('E9')));
   })());
   check('R12.2 the Whale is offered each legal card plain and with the card; plain first', same(getValidActions(g), [{ type: 'play', card: 'N9' }, { type: 'play', card: 'E9' }, bre('N9'), bre('E9')]) && same(legalActionsFromView(viewFor(g, 1)), getValidActions(g)));
   check('R12.2 Ahab is offered plain cards only', (() => { const h = scenario({ hands: [['E1', 'N1'], ['E9', 'N9']], leader: 0 }); return same(getValidActions(h), [{ type: 'play', card: 'N1' }, { type: 'play', card: 'E1' }]) && !viewFor(h, 0).canBreach; })());
@@ -364,7 +364,7 @@ const bre = (card) => ({ type: 'play', card, breach: true });
   walkCase('a corner pushed outwards: no move', cell(0, 0), 'W9', 'W1', { to: cell(0, 0), steps: 0, path: [], blocked: true });
   const g = scenario({ hands: [['N1'], ['N9']], leader: 1, whale: cell(3, 0) });
   const ev = [...applyAction(g, bre('N9')), ...applyAction(g, { type: 'play', card: 'N1' })];
-  check('R12.4 a blocked breach is announced as such', /Breach!.*edge/.test(describeEvent(ev.find((e) => e.type === 'whale-moved'), g.roles)), describeEvent(ev.find((e) => e.type === 'whale-moved'), g.roles));
+  check('R12.4 a blocked breach is announced as such', /Move Twice!.*edge/.test(describeEvent(ev.find((e) => e.type === 'whale-moved'), g.roles)), describeEvent(ev.find((e) => e.type === 'whale-moved'), g.roles));
   check('R12.4 walkWhale one step equals the old stepWhale; a walk never goes past open sea', same(walkWhale(cell(3, 3), 'E', false, 1, resolveVariants()).to, cell(4, 3)) && same(walkWhale(cell(4, 3), 'E', false, 5, resolveVariants()).path, [cell(5, 3), cell(6, 3)]));
   // The game's winner still comes from the final cell only (R5.1), with a breach on the last trick.
   const e = scenario({ hands: [['E1'], ['E9']], leader: 1, whale: cell(4, 3) });
@@ -378,7 +378,7 @@ const bre = (card) => ({ type: 'play', card, breach: true });
   // Only the Whale has the card.
   const g = scenario({ hands: [['E1', 'N1'], ['E9', 'N9']], leader: 0 });
   check('R12.1 Ahab cannot play the card: refused with a reason, state unchanged', /Only the Whale/.test(getActionBlockReason(g, bre('E1'))) && throws(() => applyAction(g, bre('E1')), /Only the Whale/) && g.hands[0].length === 2 && g.whaleCard === 'waiting');
-  check('R12.1 the Whale card block reason from getBreachBlockReason', getBreachBlockReason(g, 0) === 'Only the Whale has the Whale card.' && getBreachBlockReason(g, 1) === null);
+  check('R12.1 the Whale card block reason from getBreachBlockReason', getBreachBlockReason(g, 0) === 'Only the Whale has the Move Twice card.' && getBreachBlockReason(g, 1) === null);
   check('R12.2 an illegal card with the card is refused for the card, not the breach (must follow)', (() => { const h = scenario({ hands: [['N5', 'E1'], ['N9', 'S9']], leader: 0 }); play(h, 'N5'); return /must follow/.test(getActionBlockReason(h, bre('S9'))); })());
   check('R12.2 a non-boolean breach flag is refused', /breach must be true or false/.test(getActionBlockReason(g, { type: 'play', card: 'E1', breach: 'yes' })));
   check('R12.2 an action without the field is a plain play', getActionBlockReason(g, { type: 'play', card: 'E1' }) === null && getActionBlockReason(g, { type: 'play', card: 'E1', breach: false }) === null);
@@ -419,7 +419,7 @@ const bre = (card) => ({ type: 'play', card, breach: true });
   check('R12 determinise keeps the card state', d.whaleCard === 'breach' && d.leadBreach === true);
   applyAction(d, { type: 'play', card: 'E1' });
   check('R12.3 the determinised game resolves the breach trick as the real one does', d.tricks[0].breach === true && d.tricks[0].steps === 2);
-  check('R12 describeAction / describeEvent mention the card', /Whale card/.test(describeAction(bre('E9'))) && /Whale card \(Breach!\)/.test(describeEvent({ type: 'card-played', seat: 1, role: 'whale', card: 'E9', asLeader: true, trickNo: 1, breach: true }, g.roles)));
+  check('R12 describeAction / describeEvent mention the card', /Move Twice card/.test(describeAction(bre('E9'))) && /the Move Twice card/.test(describeEvent({ type: 'card-played', seat: 1, role: 'whale', card: 'E9', asLeader: true, trickNo: 1, breach: true }, g.roles)));
 }
 {
   // Random play with the card in the legal list is sound: 300 games, every trick consistent.

@@ -223,12 +223,12 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   check('controller: a human Whale can play the card', r.ok && r.events.some((e) => e.type === 'card-played' && e.breach === true));
   h.runBots();
   const t = h.game().tricks[0];
-  check('controller: the log says Breach! and the whale moved 2 steps', t.breach === true && t.steps === 2 && h.log.some((l) => /Breach!/.test(l.text)) && h.view(0).canBreach === false && h.game().whaleCard === 'breach');
+  check('controller: the log says Move Twice! and the whale moved 2 steps', t.breach === true && t.steps === 2 && h.log.some((l) => /Move Twice!/.test(l.text)) && h.view(0).canBreach === false && h.game().whaleCard === 'breach');
   const a = createController({ seats: [{ type: 'easy' }, { type: 'human' }], roleChoices: ['whale', 'ahab'], seed: 3 });
   a.runBots();
   const ahabCard = legalCardsFromView(a.view(1))[0];
   const bad = a.play({ type: 'play', card: ahabCard, breach: true });
-  check('controller: Ahab asking for the card is refused with a reason', !bad.ok && /Only the Whale has the Whale card/.test(bad.error), bad.error);
+  check('controller: Ahab asking for the card is refused with a reason', !bad.ok && /Only the Whale has the Move Twice card/.test(bad.error), bad.error);
   // bots, all levels, over many games: they breach only from trick 7, never twice, and every breach is logged
   let breaches = 0; let early = 0; let twice = 0; let games = 0;
   for (const level of ['easy', 'medium', 'hard']) {
@@ -239,15 +239,15 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
       const bs = c.game().tricks.filter((x) => x.breach);
       if (bs.length > 1) twice++;
       for (const x of bs) { breaches++; if (x.n < 7) early++; }
-      if (bs.length !== c.log.filter((l) => /^Trick \d+: .* the Whale card \(Breach!\)\.$/.test(l.text)).length) twice += 100;
+      if (bs.length !== c.log.filter((l) => /^Trick \d+: .* the Move Twice card\.$/.test(l.text)).length) twice += 100;
     }
   }
   check('bots: Whale card used in some games, only from trick 7, at most once, always logged', breaches > 5 && early === 0 && twice === 0, `${breaches} breaches in ${games} games, ${early} early, ${twice} twice/unlogged`);
 }
 {
-  check('rule book link points at v6', RULEBOOK_URL === 'rules/ahab-and-the-whale-rule-book-v6.pdf' && RULEBOOK_VERSION === 'v6');
+  check('rule book link points at v7', RULEBOOK_URL === 'rules/ahab-and-the-whale-rule-book-v7.pdf' && RULEBOOK_VERSION === 'v7');
   const how = howToPlayHtml();
-  check('how to play explains the Whale card and the first lead', /The Move Twice card/.test(how) && /2 steps/.test(how) && /The Whale leads the first trick of every game/.test(how) && /rule-book-v6\.pdf/.test(how) && /face down/.test(how) && /face up/.test(how) && !/—/.test(how));
+  check('how to play explains the Whale card and the first lead', /The Move Twice card/.test(how) && /2 steps/.test(how) && /The Whale leads the first trick of every game/.test(how) && /rule-book-v7\.pdf/.test(how) && /face down/.test(how) && /face up/.test(how) && !/—/.test(how));
   const text = whaleCardCaption('waiting', null).sub + whaleCardCaption('breach', { n: 2, steps: 2 }).sub;
   check('no em-dashes in the Whale card wording', !/—/.test(text));
 }

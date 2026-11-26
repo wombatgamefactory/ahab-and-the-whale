@@ -3,10 +3,10 @@
 //
 // Two fixtures:
 //  1. tests/fixtures/python-conformance.json: the Python simulator under rule book v3 plus variant sets,
-//     made by web-game-docs/conformance/make-fixtures.py. The Whale card did not exist then, so it is
+//     generated from the Python simulator. The Whale card did not exist then, so it is
 //     switched OFF (WHALE_CARD false): the card-off engine must still match Python move for move.
 //  2. tests/fixtures/python-conformance-whale-card.json: the simulator under rule book v5 (the Whale leads
-//     trick 1; the Whale card, double_tokens for the Whale), made by web-game-docs/conformance/make-fixtures-v2.py.
+//     trick 1; the Whale card, double_tokens for the Whale), generated from the Python simulator.
 //     A '*' after a card marks the card played with the Whale card. For every trick the JS engine must also
 //     agree on the number of steps moved, whether a step was lost at the edge and whether the walk ended on
 //     open sea. Includes "forced" sets that play the card where Python's real policy never would (early rim

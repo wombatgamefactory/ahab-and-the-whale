@@ -118,8 +118,8 @@ async function playHuman(page, stats = {}) {
   const href = await page.getAttribute('a[data-action=rulebook]', 'href');
   const r = await page.request.get(BASE + href);
   check('landing: rule book PDF link works', r.status() === 200 && (await r.body()).slice(0, 4).toString() === '%PDF');
-  check('landing: the link opens rule book v6 (v4 and v5 are gone from rules/)', /ahab-and-the-whale-rule-book-v6\.pdf$/.test(href) && (await page.request.get(`${BASE}rules/ahab-and-the-whale-rule-book-v4.pdf`)).status() === 404 && (await page.request.get(`${BASE}rules/ahab-and-the-whale-rule-book-v5.pdf`)).status() === 404, href);
-  check('landing: the how to play explains the Whale card', /The Move Twice card[\s\S]*2 steps/.test(await page.textContent('#how')) && /Rule book v6/.test(await page.textContent('.footer')));
+  check('landing: the link opens rule book v7 (v4, v5 and v6 are gone from rules/)', /ahab-and-the-whale-rule-book-v7\.pdf$/.test(href) && (await page.request.get(`${BASE}rules/ahab-and-the-whale-rule-book-v4.pdf`)).status() === 404 && (await page.request.get(`${BASE}rules/ahab-and-the-whale-rule-book-v5.pdf`)).status() === 404 && (await page.request.get(`${BASE}rules/ahab-and-the-whale-rule-book-v6.pdf`)).status() === 404, href);
+  check('landing: the how to play explains the Whale card', /The Move Twice card[\s\S]*2 steps/.test(await page.textContent('#how')) && /Rule book v7/.test(await page.textContent('.footer')));
   await page.selectOption('select[name=role0]', 'ahab');
   check('landing: the other seat cannot pick the same fixed role', await page.$eval('select[name=role1] option[value=ahab]', (o) => o.disabled));
   const og = await page.$eval('meta[property="og:image"]', (m) => m.content);

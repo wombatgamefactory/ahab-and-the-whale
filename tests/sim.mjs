@@ -7,7 +7,7 @@
 //  --seat0 / --seat1  bot level for each SEAT. Tournament mode (roles swap between games, R7.2).
 //  --games=N          games (game mode) or tournaments (tournament mode).
 //  --seed=S           run seed; game i uses deriveSeed(S,'game',i); bot streams are separate from the game RNG.
-//  --jitter=N         N percent chance per decision that the bot plays a random legal card instead of its
+//  --jitter=N         N percent chance per decision that the bot plays a random legal card (the Move Twice card still by the bot policy) instead of its
 //                     own choice (a noise floor; stops the two seats being copies of one function). Default 0.
 //  --const.NAME=VALUE any constant of the VARIANTS table, type-checked by the engine's resolver.
 //  --out=path         JSON output (default tests/tmp/sim-<auto-name>.json).
@@ -19,7 +19,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
-  createGame, createTournament, applyAction, startNextGame, viewFor, legalActionsFromView, toActOf,
+  createGame, createTournament, applyAction, startNextGame, viewFor, legalCardsFromView, actionWithPolicy, toActOf,
   makeRng, deriveSeed, rngInt, rngNext, VARIANTS, resolveVariants, centreDistance, inHarpoonRange,
 } from '../src/engine/index.js';
 import { getBot, botLevels } from '../src/bots/index.js';
@@ -37,7 +37,10 @@ export function parseArgs(argv) {
       const name = key.slice(6);
       const def = VARIANTS.find((v) => v.name === name);
       if (!def) throw new Error(`Unknown constant "${name}". Known: ${VARIANTS.map((v) => v.name).join(', ')}`);
-      if (def.type === 'integer') a.consts[name] = Number(val);
+      if (def.type === 'integer' || def.type === 'number') {
+        a.consts[name] = Number(val);
+        if (!Number.isFinite(a.consts[name])) throw new Error(`--const.${name} must be a number`);
+      }
       else if (def.type === 'boolean') a.consts[name] = val === 'true';
       else a.consts[name] = def.values.find((x) => String(x) === val) ?? val;
     } else if (['ahab', 'whale', 'seat0', 'seat1', 'mode', 'out'].includes(key)) a[key] = val;
@@ -88,6 +91,7 @@ export function recordGame(g) {
   const n = tricks.length;
   let late = false;
   for (let k = Math.max(0, n - 3); k < n; k++) if (status[k] !== final) late = true;
+  const bt = tricks.find((t) => t.breach); // the trick the Move Twice card was played on, if any
   return {
     winner: g.result.winnerRole,
     reason: g.result.reason,
@@ -99,6 +103,7 @@ export function recordGame(g) {
     brink: brinkTricks > 0, brinkTricks,
     decidedAt, late,
     drift, followerWon,
+    cardTrick: bt ? bt.n : 0, cardOnLead: bt ? bt.breachSeat === bt.leader : false,
   };
 }
 
@@ -107,8 +112,9 @@ function makeChooser(level, jitter, rngBot, rngJit) {
   const bot = getBot(level);
   return (view) => {
     if (jitter > 0 && rngNext(rngJit) * 100 < jitter) {
-      const legal = legalActionsFromView(view);
-      return legal[rngInt(rngJit, legal.length)];
+      // A random legal CARD; the Whale card (if any) then follows the fixed bot policy, as for the bots themselves.
+      const legal = legalCardsFromView(view);
+      return actionWithPolicy(view, legal[rngInt(rngJit, legal.length)]);
     }
     return bot.chooseAction(view, rngBot);
   };

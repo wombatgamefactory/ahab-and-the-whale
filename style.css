@@ -475,7 +475,7 @@ a { color: var(--deep); font-weight: 700; }
   .topbar { max-width: 1360px; padding: 0 var(--gutter); min-height: var(--topbar-h); }
   .topbar .linkbtn { min-height: 36px; padding-top: 4px; padding-bottom: 4px; }
   .game {
-    --cw-max: min(100px, 11svh);
+    --cw-max: min(100px, 9.6svh);
     --bar-h: 0px;
     --hand-extra: 116px; /* handbox chrome around the cards: title, lift, preview line, padding */
     --board-size: min(
@@ -516,11 +516,11 @@ a { color: var(--deep); font-weight: 700; }
   .g-score .score__title span { display: block; margin: 0; }
   .g-score .score ul { grid-template-columns: 1fr 1fr; gap: 12px; }
   .seat { padding: 6px 12px; }
-  .wcard { --wc-w: 54px; }
+  .wcard { --wc-w: 34px; }
   .seat__role-img, .seat .asset-chip { width: 44px; height: 44px; }
   .trick { display: grid; grid-template-columns: auto 1fr; gap: 4px 20px; align-items: center; padding: 8px 14px; }
   .trick__line { margin: 0; text-align: left; }
-  .card--trick, .wmini { --card-w: min(92px, 8svh); }
+  .card--trick, .trick .card--empty, .wmini { --card-w: min(92px, 7svh); }
   .seat__side { flex-direction: row-reverse; align-items: center; gap: 12px; }
   .seat__back { width: 12px; }
   .seat__back:last-of-type { width: 28px; }
