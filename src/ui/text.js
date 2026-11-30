@@ -123,13 +123,13 @@ export function leadBreachPreviewText(card, winWalk, loseWalk) {
 
 // ---------- the Move Twice card itself (code name: the Whale card, breach) ----------
 
-export const WHALE_CARD_RULE = 'Once a game, the Whale may play the Move Twice card together with any card, leading or following. That trick moves the whale 2 steps instead of 1.';
+export const WHALE_CARD_RULE = 'Once a hand, the Whale may play the Move Twice card together with any card, leading or following. That trick moves the whale 2 steps instead of 1.';
 
 /** Caption and small print for the Move Twice card as it stands: side 'waiting' | 'breach'; `trick` = the trick it was played on (or null). */
 export function whaleCardCaption(side, trick) {
   if (side === 'breach') {
     const moved = trick ? (trick.steps === 0 ? 'the whale was at the edge and stayed put' : `the whale moved ${stepWord(trick.steps)}`) : 'the whale moved 2 steps';
-    return { title: 'Move Twice!', sub: trick ? `Played on trick ${trick.n}: ${moved}.` : 'Played this game.' };
+    return { title: 'Move Twice!', sub: trick ? `Played on trick ${trick.n}: ${moved}.` : 'Played this hand.' };
   }
-  return { title: 'Move Twice waits', sub: 'Face down. Play it with a card, once a game, and turn it face up: that trick moves the whale 2 steps.' };
+  return { title: 'Move Twice waits', sub: 'Face down. Play it with a card, once a hand, and turn it face up: that trick moves the whale 2 steps.' };
 }

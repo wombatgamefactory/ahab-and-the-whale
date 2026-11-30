@@ -553,9 +553,9 @@ await scenario('Tournament: full first-to-3 with role swaps and the tournament-o
     if (await next.count()) { await next.click(); await page.waitForSelector('.hand .card'); } else break;
   }
   const title = await page.textContent('.end h2');
-  check(`ends with a tournament-over panel ("${title}")`, /tournament/i.test(title));
+  check(`ends with a tournament-over panel ("${title}")`, /wins? the game/i.test(title));
   check(`3 to 5 games played (${games})`, games >= 3 && games <= 5);
-  check('roles swap every game', rolesSeen.every((r, i) => i === 0 || r !== rolesSeen[i - 1]) && rolesSeen[0] === 'Ahab this game|Whale this game', rolesSeen.join(' / '));
+  check('roles swap every game', rolesSeen.every((r, i) => i === 0 || r !== rolesSeen[i - 1]) && rolesSeen[0] === 'Ahab this hand|Whale this hand', rolesSeen.join(' / '));
   check('scoreboard stays visible and every game had 12 human plays', boardAlways);
   check('someone has three win pips on the tournament-over panel', (await page.locator('.end .score .pip--won').count()) >= 3);
   check('tournament-over panel lists every game', (await page.locator('.end__history li').count()) === games, `${await page.locator('.end__history li').count()} vs ${games}`);
@@ -566,7 +566,7 @@ await scenario('Tournament: full first-to-3 with role swaps and the tournament-o
   await setup(small, { t0: 'easy', t1: 'easy', mode: 'tournament', q: 'seed=7', delay: 0 });
   for (let i = 0; i < 6; i++) {
     await small.waitForSelector('.end', { timeout: 60000 });
-    if (/tournament/i.test(await small.textContent('.end h2'))) break;
+    if (/wins? the game/i.test(await small.textContent('.end h2'))) break;
     await small.click('.end [data-action=next-game]');
   }
   await audit(small, 'tournament-over 390');
@@ -580,7 +580,7 @@ await scenario('Stats screen, CSV and JSON exports, Clear', async () => {
   await page.waitForSelector('#setup-form');
   await page.click('[data-action=open-stats]');
   await page.waitForSelector('.dialog .st');
-  check('empty state before any game', /No games recorded yet/.test(await page.textContent('.dialog .st')));
+  check('empty state before any game', /No hands recorded yet/.test(await page.textContent('.dialog .st')));
   check('export buttons are disabled when empty', await page.$eval('[data-action=export-csv]', (b) => b.disabled) && await page.$eval('[data-action=export-json]', (b) => b.disabled));
   await shot(page, 'stats-empty');
   await page.keyboard.press('Escape');
@@ -590,7 +590,7 @@ await scenario('Stats screen, CSV and JSON exports, Clear', async () => {
     await page.click('button[type=submit]');
     for (let g = 0; g < 8; g++) {
       await page.waitForSelector('.end', { timeout: 60000 });
-      if (mode === 'single' || /tournament/i.test(await page.textContent('.end h2'))) break;
+      if (mode === 'single' || /wins? the game/i.test(await page.textContent('.end h2'))) break;
       await page.click('.end [data-action=next-game]');
     }
     await page.click('.end [data-action=new]');
@@ -600,7 +600,7 @@ await scenario('Stats screen, CSV and JSON exports, Clear', async () => {
   await page.waitForSelector('.dialog .st__table');
   const games = await page.evaluate(() => JSON.parse(localStorage.getItem('ahab-stats-v1')).games.length);
   check(`stats list the games played (${games} stored, 2 singles + a tournament of 3 to 5)`, games >= 5 && games <= 7);
-  check('lead line, matchup table, 7x7 heatmap and tournament summary are present', (await page.locator('.st__lead').count()) === 1 && (await page.locator('.st__table').count()) >= 2 && (await page.locator('.heat__cell').count()) === 49 && /Tournaments\s*1 finished/.test(await page.textContent('.dialog .st')));
+  check('lead line, matchup table, 7x7 heatmap and tournament summary are present', (await page.locator('.st__lead').count()) === 1 && (await page.locator('.st__table').count()) >= 2 && (await page.locator('.heat__cell').count()) === 49 && /Full games\s*1 finished/.test(await page.textContent('.dialog .st')));
   await shot(page, 'stats-filled');
   await audit(page, 'stats dialog 1280');
   const [csvDl] = await Promise.all([page.waitForEvent('download'), page.click('[data-action=export-csv]')]);

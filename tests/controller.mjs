@@ -65,7 +65,7 @@ function humanTurn(ctl, rng, stats) {
   check('tournament: 3 to 5 games played', t.history.length >= 3 && t.history.length <= 5 && gamesStarted === t.history.length);
   check('tournament: game 1 roles come from setup (seat 0 chose Ahab)', t.history[0].roles[0] === 'ahab');
   check('tournament: refusals and acceptances correct', stats.badAccept === 0 && stats.badRefuse === 0);
-  check('tournament: the log announces the winner', ctl.log.some((l) => l.event.type === 'tournament-over' && /(You win|Easy bot wins) the tournament \d-\d\./.test(l.text)));
+  check('tournament: the log announces the winner', ctl.log.some((l) => l.event.type === 'tournament-over' && /(You win|Easy bot wins) the game \d-\d\./.test(l.text)));
   check('tournament: the controller state is plain JSON', JSON.stringify(JSON.parse(JSON.stringify(t))) === JSON.stringify(t));
 }
 

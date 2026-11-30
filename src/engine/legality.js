@@ -87,8 +87,8 @@ export function getValidActions(state) {
  */
 export function getPlayBlockReason(state, seat, card) {
   if (state.kind === 'tournament') {
-    if (state.phase === 'over') return 'The tournament is over.';
-    if (state.phase === 'between') return 'This game is over; start the next game first.';
+    if (state.phase === 'over') return 'The game is over.';
+    if (state.phase === 'between') return 'This hand is over; start the next hand first.';
   }
   const g = currentGame(state);
   if (g.phase === 'over') return 'The game is over.';
@@ -116,7 +116,7 @@ export function getBreachBlockReason(state, seat) {
   const g = currentGame(state);
   if (!g.rules.WHALE_CARD) return 'There is no Move Twice card in this game.';
   if (g.roles[seat] !== 'whale') return 'Only the Whale has the Move Twice card.';
-  if (g.whaleCard !== 'waiting') return 'The Move Twice card has already been played this game.';
+  if (g.whaleCard !== 'waiting') return 'The Move Twice card has already been played this hand.';
   return null;
 }
 

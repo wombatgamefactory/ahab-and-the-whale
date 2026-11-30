@@ -1,20 +1,20 @@
 # Ahab and the Whale
 
-A two-player trick-taking duel after *Moby-Dick*, played in the browser. About ten minutes a game, ages 10 and up.
+A two-player trick-taking duel after *Moby-Dick*, played in the browser. About 30 minutes, ages 10 and up.
 
-One player is Captain Ahab, the other is the White Whale. Twelve tricks drag a whale token across a 7×7 sea chart. **The suit you lead is the wind that blows**: it decides which way the whale moves. After trick twelve, if the whale is out on the open sea (the outer ring of the chart) the Whale wins. If it is still inside harpoon range (the inner 5×5), Ahab wins.
+One player is Captain Ahab, the other is the White Whale. Twelve tricks drag a whale token across a 7×7 sea chart. **The suit you lead is the wind that blows**: it decides which way the whale moves. After trick twelve, if the whale is out on the open sea (the outer ring of the chart) the Whale wins the hand. If it is still inside harpoon range (the inner 5×5), Ahab wins it. The first player to win three hands, swapping roles after each one, wins the game.
 
-The Whale leads the first trick of every game, and holds the **Move Twice card**: once a game it may be played with any card, leading or following, and that trick moves the whale 2 steps instead of 1 (the card starts face down and is turned face up to show "Move Twice"). It is part of every game and every tournament game; the card goes back to waiting when roles swap.
+The Whale leads the first trick of every hand, and holds the **Move Twice card**: once a hand it may be played with any card, leading or following, and that trick moves the whale 2 steps instead of 1 (the card starts face down and is turned face up to show "Move Twice"). The card goes back to waiting when roles swap.
 
 **Play it online: <https://www.wombatgamefactory.com/ahab-and-the-whale/>**
 
 ## What is in the game
 
-- A single game, or a first-to-three tournament where the roles swap every game and the Move Twice card resets.
+- The full game (first to win three hands, roles swapping and the Move Twice card resetting every hand; the code calls it a tournament, and each hand a game), or a single hand.
 - Each seat can be a Human or an Easy, Medium or Hard bot. Two humans can pass and play on one device (the hands are hidden between turns). Two bots play each other, which is a good way to watch a game.
 - A preview as you hover over (or tap) a card: where the whale would go. A human Whale has a switch, "Play Move Twice: this trick moves the whale 2 steps", above the hand; with it on, the preview shows the two-step move. Bot Whales use the card by a fixed rule (never before trick 7), and a breach by anyone is shown on the card, the chart (the two steps are numbered), the trick area and the trick log.
 - A local stats screen with CSV and JSON export, including how often, and on which trick, the Move Twice card was used. Results stay in your browser; nothing about who won is sent anywhere. The live site counts anonymous usage (games started and finished, never results) with Google Analytics, behind a cookie-consent banner; neither loads on localhost.
-- The printed rule book, as a PDF, in [`rules/`](rules/ahab-and-the-whale-rule-book-v7.pdf), and a short how-to-play on the page.
+- The printed rule book, as a PDF, in [`rules/`](rules/ahab-and-the-whale-rule-book-v10.pdf), and a short how-to-play on the page.
 - A built-in "report a problem" button (also Ctrl+Shift+B) that saves a JSON snapshot of the game as it stands, for bug reports.
 
 ## Run it locally
@@ -74,7 +74,7 @@ src/engine/                the rules: pure functions on a plain-JSON game state 
 src/bots/                  Easy (random), Medium (greedy) and Hard (look-ahead) bots
 src/ui/                    the interface: setup page, game screen, stats, bug reporter, analytics
 assets/                    runtime art, and manifest.json listing every image
-rules/                     the printed rule book v7 (PDF)
+rules/                     the printed rule book v10 (PDF)
 tests/                     Node suites, Playwright suites, the simulator and tests/qa (QA run and sweep)
 ```
 

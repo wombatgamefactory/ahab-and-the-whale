@@ -70,14 +70,14 @@ export function describeEvent(ev, roles, names) {
       return names && names[ev.winnerSeat] ? `${r} (${names[ev.winnerSeat]})` : r;
     }
     case 'tournament-game-recorded':
-      return `Game ${ev.gameNo} goes to ${seatName(ev.winnerSeat, names)}. Score ${ev.wins[0]}-${ev.wins[1]}.`;
+      return `Hand ${ev.gameNo} goes to ${seatName(ev.winnerSeat, names)}. Score ${ev.wins[0]}-${ev.wins[1]}.`;
     case 'tournament-over': {
       const s = seatName(ev.winnerSeat, names);
-      return `${s} ${verb(s, 'wins')} the tournament ${ev.wins[ev.winnerSeat]}-${ev.wins[1 - ev.winnerSeat]}.`;
+      return `${s} ${verb(s, 'wins')} the game ${ev.wins[ev.winnerSeat]}-${ev.wins[1 - ev.winnerSeat]}.`;
     }
     case 'game-started': {
       const s = who(ev.firstLeader, ev.roles[ev.firstLeader], names);
-      return `Game ${ev.gameNo}: ${who(0, ev.roles[0], names)} and ${who(1, ev.roles[1], names)}; ${s} ${verb(s, 'leads')} first.`;
+      return `Hand ${ev.gameNo}: ${who(0, ev.roles[0], names)} and ${who(1, ev.roles[1], names)}; ${s} ${verb(s, 'leads')} first.`;
     }
     default:
       return null;

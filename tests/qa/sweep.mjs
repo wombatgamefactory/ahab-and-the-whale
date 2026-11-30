@@ -27,7 +27,7 @@ const rootArg = process.argv.find((a) => a.startsWith('--root='));
 const ROOT = path.resolve(rootArg ? rootArg.slice(7) : path.join(HERE, '..', '..'));
 
 const MAX_BYTES = 500 * 1024;
-const SIZE_ALLOW = new Set(['rules/ahab-and-the-whale-rule-book-v7.pdf', 'tests/fixtures/python-conformance-whale-card.json']); // the printed rule book and the Python-recorded conformance fixture, allowed on purpose
+const SIZE_ALLOW = new Set(['rules/ahab-and-the-whale-rule-book-v10.pdf', 'tests/fixtures/python-conformance-whale-card.json']); // the printed rule book and the Python-recorded conformance fixture, allowed on purpose
 const EMAIL_ALLOW = ['info@wombatgamefactory.com']; // the public contact address, exact match only; any other email still fails
 const w = (...parts) => parts.join(''); // keeps a pattern from matching its own source line
 

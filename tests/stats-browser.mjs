@@ -73,7 +73,7 @@ async function playBots(page, { t0, t1, mode }) {
 async function finish(page, mode) {
   for (let guard = 0; guard < 12; guard++) {
     await page.waitForSelector('.end', { timeout: 60000 });
-    if (mode === 'single' || /tournament/i.test(await page.textContent('.end h2'))) return;
+    if (mode === 'single' || /wins? the game/i.test(await page.textContent('.end h2'))) return;
     await page.click('.end [data-action=next-game]');
     await page.waitForTimeout(50);
   }
@@ -90,7 +90,7 @@ async function openStats(page) {
   await page.goto(`${BASE}?botdelay=0`);
   await page.waitForSelector('#setup-form');
   await openStats(page);
-  check('empty: shows the empty state', /No games recorded yet/.test(await page.textContent('.dialog .st')));
+  check('empty: shows the empty state', /No hands recorded yet/.test(await page.textContent('.dialog .st')));
   check('empty: export buttons disabled', await page.$eval('[data-action=export-csv]', (b) => b.disabled));
   await page.keyboard.press('Escape');
 
@@ -102,10 +102,10 @@ async function openStats(page) {
   await finish(page, 'single');
   await page.click('.end [data-action=open-stats]'); // from the end panel
   await page.waitForSelector('.dialog .st');
-  check('stats from end panel: 2 games played', /2<\/b> games played|2 games played/.test(await page.innerHTML('.dialog .st__lead')) || /2\s+games played/.test(await page.textContent('.dialog .st__lead')), await page.textContent('.dialog .st__lead'));
+  check('stats from end panel: 2 games played', /2<\/b> hands played|2 hands played/.test(await page.innerHTML('.dialog .st__lead')) || /2\s+hands played/.test(await page.textContent('.dialog .st__lead')), await page.textContent('.dialog .st__lead'));
   check('stats: matchup table has a row per pairing with counts', (await page.locator('.st__table').first().locator('tbody tr').count()) >= 1);
   check('stats: small sample flagged', (await page.locator('.st__small').count()) > 0);
-  check('stats: the Move Twice card line (used in X% of games, with the counts)', /Move Twice card used in \d+% of games \(\d+ of 2\)/.test(await page.textContent('.st__cardline')), await page.textContent('.dialog .st'));
+  check('stats: the Move Twice card line (used in X% of games, with the counts)', /Move Twice card used in \d+% of hands \(\d+ of 2\)/.test(await page.textContent('.st__cardline')), await page.textContent('.dialog .st'));
   check('stats: heatmap is 7x7 with 2 games', (await page.locator('.heat__cell').count()) === 49 && (await page.$$eval('.heat__cell', (c) => c.reduce((a, x) => a + (Number(x.textContent) || 0), 0))) === 2);
   await page.keyboard.press('Escape');
   await page.click('.end [data-action=new]');
@@ -115,7 +115,7 @@ async function openStats(page) {
   await page.click('.end [data-action=open-stats]');
   await page.waitForSelector('.dialog .st');
   const tText = await page.textContent('.dialog .st');
-  check('stats: tournament listed', /Tournaments\s*1 finished/.test(tText), tText.slice(0, 400));
+  check('stats: tournament listed', /Full games\s*1 finished/.test(tText), tText.slice(0, 400));
   const games = await page.evaluate(() => JSON.parse(localStorage.getItem('ahab-stats-v1')).games.length);
   check('stats: tournament games are in the store (2 singles + 3..5)', games >= 5 && games <= 7, String(games));
 
@@ -220,7 +220,7 @@ async function openStats(page) {
   check('blocked storage: game reached the end panel', (await page.locator('.end').count()) === 1);
   await page.click('.end [data-action=open-stats]');
   await page.waitForSelector('.dialog .st');
-  check('blocked storage: stats screen shows the empty state', /No games recorded yet/.test(await page.textContent('.dialog .st')));
+  check('blocked storage: stats screen shows the empty state', /No hands recorded yet/.test(await page.textContent('.dialog .st')));
   await page.keyboard.press('Escape');
   await page.keyboard.press('Control+Shift+B');
   await page.waitForSelector('#bug-form');
@@ -248,7 +248,7 @@ async function openStats(page) {
   await page.goto(`${BASE}?botdelay=0`);
   await page.waitForSelector('#setup-form');
   await openStats(page);
-  check('old stats: a saved game from before the Whale card shows on the stats screen', /1<\/b> game played|1\s+game played/.test(await page.textContent('.dialog .st__lead')) && (await page.locator('.st__cardline').count()) === 0, await page.textContent('.dialog .st__lead'));
+  check('old stats: a saved game from before the Whale card shows on the stats screen', /1<\/b> hand played|1\s+hand played/.test(await page.textContent('.dialog .st__lead')) && (await page.locator('.st__cardline').count()) === 0, await page.textContent('.dialog .st__lead'));
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-action=export-csv]')]);
   const rows = fs.readFileSync(await dl.path(), 'utf8').trim().split('\n');
   check('old stats: the CSV export still works, the old row has empty Whale card columns', rows.length === 2 && rows[1].split(',').length === rows[0].split(',').length && rows[1].endsWith(',,'), rows[1].slice(-40));
@@ -257,7 +257,7 @@ async function openStats(page) {
   await finish(page, 'single');
   await page.click('.end [data-action=open-stats]');
   await page.waitForSelector('.dialog .st');
-  check('old stats: after a new game both are counted, and the card figure uses the new game only', /2\s+games played/.test(await page.textContent('.dialog .st__lead')) && /Move Twice card used in \d+% of games \(\d of 1\)/.test(await page.textContent('.st__cardline')), await page.textContent('.dialog .st'));
+  check('old stats: after a new game both are counted, and the card figure uses the new game only', /2\s+hands played/.test(await page.textContent('.dialog .st__lead')) && /Move Twice card used in \d+% of hands \(\d of 1\)/.test(await page.textContent('.st__cardline')), await page.textContent('.dialog .st'));
   const raw = await page.evaluate(() => JSON.parse(localStorage.getItem('ahab-stats-v1')));
   check('old stats: the old record is kept as it was, the new one has the fields', raw.games.length === 2 && raw.games[0].breachTrick === undefined && 'breachTrick' in raw.games[1] && raw.v === 1);
   await page.close();

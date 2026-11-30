@@ -230,7 +230,7 @@ for (const [suit, dx, dy] of [['N', 0, -1], ['E', 1, 0], ['S', 0, 1], ['W', -1, 
   playRandomGame(t, 'x');
   const w1 = t.history[0].winnerSeat;
   check('R7.5 a game win is credited to the seat', t.wins[w1] === 1 && t.wins[1 - w1] === 0);
-  check('R7.x next game is not an action: none offered between games', t.phase === 'between' && getValidActions(t).length === 0 && /start the next game/.test(getPlayBlockReason(t, 0, 'N1')));
+  check('R7.x next game is not an action: none offered between games', t.phase === 'between' && getValidActions(t).length === 0 && /start the next hand/.test(getPlayBlockReason(t, 0, 'N1')));
   // R7.6: restartable at a game boundary: a saved tournament resumes identically.
   const saved = roundTrip(t);
   startNextGame(t); startNextGame(saved);

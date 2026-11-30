@@ -110,7 +110,7 @@ async function playHuman(page, stats = {}) {
   await page.waitForSelector('#setup-form');
   check('landing: title', (await page.title()) === 'Ahab and the Whale');
   check('landing: the hook', (await page.textContent('.hero__hook')) === 'The suit you lead is the wind that blows.');
-  check('landing: stat strip', /2[\s\S]*Players[\s\S]*10[\s\S]*Minutes[\s\S]*10\+[\s\S]*Ages/.test(await page.textContent('.stats')));
+  check('landing: stat strip', /2[\s\S]*Players[\s\S]*30[\s\S]*Minutes[\s\S]*10\+[\s\S]*Ages/.test(await page.textContent('.stats')));
   const opts = await page.$$eval('select[name=type1] option', (o) => o.map((x) => x.value));
   check('landing: bot levels come from the registry (easy, medium, hard)', ['human', 'easy', 'medium', 'hard'].every((v) => opts.includes(v)), opts.join(','));
   check('landing: hint to watch bots', /Set both seats to bots to watch a game/.test(await page.textContent('.hint')));
@@ -118,8 +118,8 @@ async function playHuman(page, stats = {}) {
   const href = await page.getAttribute('a[data-action=rulebook]', 'href');
   const r = await page.request.get(BASE + href);
   check('landing: rule book PDF link works', r.status() === 200 && (await r.body()).slice(0, 4).toString() === '%PDF');
-  check('landing: the link opens rule book v7 (v4, v5 and v6 are gone from rules/)', /ahab-and-the-whale-rule-book-v7\.pdf$/.test(href) && (await page.request.get(`${BASE}rules/ahab-and-the-whale-rule-book-v4.pdf`)).status() === 404 && (await page.request.get(`${BASE}rules/ahab-and-the-whale-rule-book-v5.pdf`)).status() === 404 && (await page.request.get(`${BASE}rules/ahab-and-the-whale-rule-book-v6.pdf`)).status() === 404, href);
-  check('landing: the how to play explains the Whale card', /The Move Twice card[\s\S]*2 steps/.test(await page.textContent('#how')) && /Rule book v7/.test(await page.textContent('.footer')));
+  check('landing: the link opens rule book v10 (v4 to v7 are gone from rules/)', /ahab-and-the-whale-rule-book-v10\.pdf$/.test(href) && (await page.request.get(`${BASE}rules/ahab-and-the-whale-rule-book-v4.pdf`)).status() === 404 && (await page.request.get(`${BASE}rules/ahab-and-the-whale-rule-book-v5.pdf`)).status() === 404 && (await page.request.get(`${BASE}rules/ahab-and-the-whale-rule-book-v6.pdf`)).status() === 404 && (await page.request.get(`${BASE}rules/ahab-and-the-whale-rule-book-v7.pdf`)).status() === 404, href);
+  check('landing: the how to play explains the Whale card', /The Move Twice card[\s\S]*2 steps/.test(await page.textContent('#how')) && /Rule book v10/.test(await page.textContent('.footer')));
   await page.selectOption('select[name=role0]', 'ahab');
   check('landing: the other seat cannot pick the same fixed role', await page.$eval('select[name=role1] option[value=ahab]', (o) => o.disabled));
   const og = await page.$eval('meta[property="og:image"]', (m) => m.content);
@@ -212,9 +212,9 @@ async function playHuman(page, stats = {}) {
     if (await next.count()) { await next.click(); await page.waitForSelector('.hand .card'); } else { void s; break; }
   }
   const title = await page.textContent('.end h2');
-  check('tournament: ends with a tournament-over panel', /the tournament/.test(title), title);
+  check('tournament: ends with the game-over panel', /wins? the game/.test(title), title);
   check('tournament: 3 to 5 games', games >= 3 && games <= 5, `${games}`);
-  check('tournament: roles swap every game', rolesSeen.every((r, i) => i === 0 || r !== rolesSeen[i - 1]) && rolesSeen[0] === 'Ahab this game|Whale this game', rolesSeen.join(' / '));
+  check('tournament: roles swap every game', rolesSeen.every((r, i) => i === 0 || r !== rolesSeen[i - 1]) && rolesSeen[0] === 'Ahab this hand|Whale this hand', rolesSeen.join(' / '));
   check('tournament: scoreboard visible throughout', scoreboardAlways);
   check('tournament: the Whale card starts every game waiting side up', cardWaitingEachGame);
   check('tournament: someone has three win pips', (await page.locator('.end .score .pip--won').count()) >= 3);

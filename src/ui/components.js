@@ -168,7 +168,7 @@ export function seatPanelHtml(vm, seat, { showBacks }) {
     + '</div>';
 }
 
-// ---------- scoreboard (tournament) ----------
+// ---------- scoreboard (full game, code name: tournament) ----------
 
 export function scoreboardHtml(vm) {
   const { ctl, g, levels } = vm;
@@ -181,10 +181,10 @@ export function scoreboardHtml(vm) {
     return `<li class="score__seat score__seat--${g.roles[seat]}">`
       + roleImg(g.roles[seat], 'score__role')
       + `<span class="score__who"><strong>${esc(ctl.names[seat])}</strong> ${typeBadge(ctl.seats[seat].type, levels)}`
-      + `<small>${esc(ROLE_LABEL[g.roles[seat]])} this game</small></span>`
-      + `<span class="score__wins" aria-label="${t.wins[seat]} games won of ${need}">${pips}<b>${t.wins[seat]}</b></span></li>`;
+      + `<small>${esc(ROLE_LABEL[g.roles[seat]])} this hand</small></span>`
+      + `<span class="score__wins" aria-label="${t.wins[seat]} hands won of ${need}">${pips}<b>${t.wins[seat]}</b></span></li>`;
   };
-  return `<div class="score" aria-label="Tournament score"><p class="score__title">Game ${t.gameNo} of up to ${max} <span>First to ${need} wins</span></p><ul>${row(0)}${row(1)}</ul></div>`;
+  return `<div class="score" aria-label="Game score"><p class="score__title">Hand ${t.gameNo} of up to ${max} <span>First to ${need} hands</span></p><ul>${row(0)}${row(1)}</ul></div>`;
 }
 
 // ---------- trick area and log ----------
@@ -264,7 +264,7 @@ export function breachToggleHtml(vm) {
   const { g, shown } = vm;
   if (shown === null || g.roles[shown] !== 'whale' || g.whaleCard !== 'waiting' || g.phase === 'over') return '';
   const on = vm.breachOn;
-  const title = vm.canBreach ? 'Play Move Twice with the card you choose, once this game' : 'You can play Move Twice on your turn';
+  const title = vm.canBreach ? 'Play Move Twice with the card you choose, once this hand' : 'You can play Move Twice on your turn';
   return `<button type="button" class="breach${on ? ' is-on' : ''}${vm.canBreach ? '' : ' is-idle'}" data-action="toggle-breach" aria-pressed="${on ? 'true' : 'false'}" aria-disabled="${vm.canBreach ? 'false' : 'true'}" title="${esc(title)}">`
     + '<span class="breach__box" aria-hidden="true"></span>'
     + '<span class="breach__text">Play Move Twice: this trick moves the whale 2 steps</span>'
@@ -298,11 +298,11 @@ function whyLine(result) {
 /** "Move Twice card: played on trick 9, the whale moved 2 steps." or "... not played." */
 function endCardLine(g) {
   const t = g.tricks.find((x) => x.breach);
-  if (!t) return 'Move Twice card: not played this game.';
+  if (!t) return 'Move Twice card: not played this hand.';
   return `Move Twice card: played on trick ${t.n}${t.steps === 0 ? ', but the whale was at the edge and stayed put' : `, the whale moved ${stepWord(t.steps)}`}.`;
 }
 
-/** The game-over panel (single game, or a tournament game with more to play). */
+/** The hand-over panel (single hand, or a hand of a full game with more to play). */
 export function gameEndHtml(vm) {
   const { g, ctl, levels } = vm;
   const r = g.result;
@@ -310,10 +310,11 @@ export function gameEndHtml(vm) {
   const winnerRole = ROLE_LABEL[r.winnerRole];
   const humanWon = ctl.seats[r.winnerSeat].type === 'human';
   const humans = ctl.seats.filter((s) => s.type === 'human').length;
-  const heading = humans === 1 ? (humanWon ? 'You win!' : `${esc(ctl.names[r.winnerSeat])} wins`) : `${esc(ctl.names[r.winnerSeat])} wins`;
+  const won = t ? ' the hand' : '';
+  const heading = humans === 1 && humanWon ? `You win${won}!` : `${esc(ctl.names[r.winnerSeat])} wins${won}`;
   const sub = `${esc(ctl.names[r.winnerSeat])} played ${esc(winnerRole)}.`;
   const buttons = t
-    ? '<button type="button" class="btn btn--primary" data-action="next-game">Next game</button>'
+    ? '<button type="button" class="btn btn--primary" data-action="next-game">Next hand</button>'
       + '<button type="button" class="btn" data-action="review">Look at the board</button>'
       + '<button type="button" class="btn" data-action="new">Quit to setup</button>'
       + '<button type="button" class="btn" data-action="open-stats">Stats</button>'
@@ -322,7 +323,7 @@ export function gameEndHtml(vm) {
       + '<button type="button" class="btn" data-action="review">Look at the board</button>'
       + '<button type="button" class="btn" data-action="open-stats">Stats</button>';
   return endShell({
-    kicker: t ? `Game ${t.history[t.history.length - 1].gameNo} over` : 'Game over',
+    kicker: t ? `Hand ${t.history[t.history.length - 1].gameNo} over` : 'Hand over',
     heading: `${heading}`,
     role: r.winnerRole,
     body: `<p class="end__line">${sub} ${esc(whyLine(r))}</p>`
@@ -334,25 +335,25 @@ export function gameEndHtml(vm) {
   });
 }
 
-/** The tournament-over panel. */
+/** The game-over panel of a full game (code name: tournament). */
 export function tournamentEndHtml(vm) {
   const { g, ctl, levels } = vm;
   const t = ctl.state;
   const w = t.winnerSeat;
   const humans = ctl.seats.filter((s) => s.type === 'human').length;
   const humanWon = ctl.seats[w].type === 'human';
-  const heading = humans === 1 ? (humanWon ? 'You win the tournament!' : `${esc(ctl.names[w])} wins the tournament`) : `${esc(ctl.names[w])} wins the tournament`;
+  const heading = humans === 1 ? (humanWon ? 'You win the game!' : `${esc(ctl.names[w])} wins the game`) : `${esc(ctl.names[w])} wins the game`;
   const rows = t.history.map((h) => {
     const wr = ROLE_LABEL[h.winnerRole];
-    return `<li>Game ${h.gameNo}: <b>${esc(ctl.names[h.winnerSeat])}</b> won as ${esc(wr)} <span>(whale ${isOpenSea(h.whale, t.rules) ? 'on the open sea' : 'in harpoon range'}${h.breachTrick === undefined ? '' : `, Move Twice card ${h.breachTrick ? `on trick ${h.breachTrick}` : 'not played'}`})</span></li>`;
+    return `<li>Hand ${h.gameNo}: <b>${esc(ctl.names[h.winnerSeat])}</b> won as ${esc(wr)} <span>(whale ${isOpenSea(h.whale, t.rules) ? 'on the open sea' : 'in harpoon range'}${h.breachTrick === undefined ? '' : `, Move Twice card ${h.breachTrick ? `on trick ${h.breachTrick}` : 'not played'}`})</span></li>`;
   }).join('');
   const last = g.result;
   return endShell({
-    kicker: `Tournament over, ${t.wins[w]}–${t.wins[1 - w]}`,
+    kicker: `Game over, ${t.wins[w]}–${t.wins[1 - w]}`,
     heading,
     role: g.roles[w],
     body: `<div class="end__board">${boardHtml(g, { mini: true })}</div>`
-      + `<p class="end__line">Last game: ${esc(whyLine(last))}</p>`
+      + `<p class="end__line">Last hand: ${esc(whyLine(last))}</p>`
       + scoreboardHtml(vm)
       + `<ol class="end__history">${rows}</ol>`
       + `<p class="end__seats">${[0, 1].map((s) => `<span>${esc(ctl.names[s])} ${typeBadge(ctl.seats[s].type, levels)}</span>`).join('')}</p>`,
@@ -374,9 +375,9 @@ export function endBarHtml(vm) {
   const { ctl } = vm;
   const t = ctl.mode === 'tournament' ? ctl.state : null;
   const last = vm.g.result;
-  const text = t && t.phase === 'over' ? `Tournament over: ${esc(ctl.names[t.winnerSeat])} wins ${t.wins[t.winnerSeat]}–${t.wins[1 - t.winnerSeat]}.` : `${esc(ctl.names[last.winnerSeat])} won as ${esc(ROLE_LABEL[last.winnerRole])}.`;
+  const text = t && t.phase === 'over' ? `Game over: ${esc(ctl.names[t.winnerSeat])} wins ${t.wins[t.winnerSeat]}–${t.wins[1 - t.winnerSeat]}.` : `${esc(ctl.names[last.winnerSeat])} won as ${esc(ROLE_LABEL[last.winnerRole])}.`;
   const main = t && t.phase === 'between'
-    ? '<button type="button" class="btn btn--primary btn--small" data-action="next-game">Next game</button>'
+    ? '<button type="button" class="btn btn--primary btn--small" data-action="next-game">Next hand</button>'
     : '<button type="button" class="btn btn--primary btn--small" data-action="again">Play again</button>';
   return `<div class="endbar"><span>${text}</span>${main}<button type="button" class="btn btn--small" data-action="new">New setup</button></div>`;
 }

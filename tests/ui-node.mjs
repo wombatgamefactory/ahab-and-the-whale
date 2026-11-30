@@ -245,9 +245,9 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   check('bots: Whale card used in some games, only from trick 7, at most once, always logged', breaches > 5 && early === 0 && twice === 0, `${breaches} breaches in ${games} games, ${early} early, ${twice} twice/unlogged`);
 }
 {
-  check('rule book link points at v7', RULEBOOK_URL === 'rules/ahab-and-the-whale-rule-book-v7.pdf' && RULEBOOK_VERSION === 'v7');
+  check('rule book link points at v10', RULEBOOK_URL === 'rules/ahab-and-the-whale-rule-book-v10.pdf' && RULEBOOK_VERSION === 'v10');
   const how = howToPlayHtml();
-  check('how to play explains the Whale card and the first lead', /The Move Twice card/.test(how) && /2 steps/.test(how) && /The Whale leads the first trick of every game/.test(how) && /rule-book-v7\.pdf/.test(how) && /face down/.test(how) && /face up/.test(how) && !/—/.test(how));
+  check('how to play explains the Whale card and the first lead', /The Move Twice card/.test(how) && /2 steps/.test(how) && /The Whale leads the first trick of every hand/.test(how) && /rule-book-v10\.pdf/.test(how) && /face down/.test(how) && /face up/.test(how) && !/—/.test(how));
   const text = whaleCardCaption('waiting', null).sub + whaleCardCaption('breach', { n: 2, steps: 2 }).sub;
   check('no em-dashes in the Whale card wording', !/—/.test(text));
 }
@@ -255,12 +255,12 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   // Stats screen: old records (no Whale card fields) still show; the new line appears once a game has the card.
   const old = { v: 1, date: '2026-11-01T10:00:00.000Z', mode: 'single', tid: null, gameNo: null, seats: [{ type: 'human', role: 'ahab' }, { type: 'easy', role: 'whale' }], winnerRole: 'ahab', winnerSeat: 0, winnerType: 'human', reason: 'end', whale: { x: 3, y: 3 }, path: [], cards: [], firstLeaderSeat: 0, firstLeaderRole: 'ahab', tricks: 12, seconds: 60 };
   const htmlOld = statsHtml({ games: [old], tournaments: [] });
-  check('stats screen: an old record still shows and has no Whale card line', /1<\/b> game played/.test(htmlOld) && !/Move Twice card used/.test(htmlOld));
+  check('stats screen: an old record still shows and has no Whale card line', /1<\/b> hand played/.test(htmlOld) && !/Move Twice card used/.test(htmlOld));
   const withCard = { ...old, breachTrick: 8, breachLead: true, winnerRole: 'whale', winnerSeat: 1, winnerType: 'easy' };
   const without = { ...old, breachTrick: null, breachLead: null };
   const htmlNew = statsHtml({ games: [old, withCard, without, { ...without }], tournaments: [] });
-  check('stats screen: Whale card used in X% of games, counted over games that had the card only', /Move Twice card used in <b>33%<\/b> of games \(1 of 3\)/.test(htmlNew), (htmlNew.match(/Move Twice card used[^<]*<b>[^<]*<\/b>[^<]*/) || [''])[0]);
-  check('stats screen: how it was played and who won', /Played 1 time leading and 0 following\. By trick: trick 8: 1/.test(htmlNew) && /The Whale won 1 of 1 games where it was played and 0 of 2 where it was not/.test(htmlNew), htmlNew.match(/The Whale won[^<]*/));
+  check('stats screen: Whale card used in X% of games, counted over games that had the card only', /Move Twice card used in <b>33%<\/b> of hands \(1 of 3\)/.test(htmlNew), (htmlNew.match(/Move Twice card used[^<]*<b>[^<]*<\/b>[^<]*/) || [''])[0]);
+  check('stats screen: how it was played and who won', /Played 1 time leading and 0 following\. By trick: trick 8: 1/.test(htmlNew) && /The Whale won 1 of 1 hands where it was played and 0 of 2 where it was not/.test(htmlNew), htmlNew.match(/The Whale won[^<]*/));
 }
 
 done();
