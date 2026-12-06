@@ -1,5 +1,8 @@
 // preview.js - "where would the whale go if I played this card?" Pure, runs in Node.
 //
+// The kit calls previewCard(simState, card, action) on a throwaway copy of the live state, with the action a click on
+// the card would send (engine.cardAction: the card, and the Whale card with it when the Move Twice switch is on).
+//
 // Never re-derives a rule. As the FOLLOWER the answer is certain, so the engine plays the
 // card on a clone of the game and the resulting trick record is read back. As the LEADER the
 // answer depends on the opponent's reply, so the engine's own geometry (outcomeCells) gives
@@ -9,21 +12,21 @@
 import { applyAction, outcomeCells, walkWhale, cardSuit, OPPOSITE, BREACH_MULTIPLIER } from '../engine/index.js';
 import { moveDir, followPreviewText, leadPreviewText, leadBreachPreviewText } from './text.js';
 
-const clone = (x) => JSON.parse(JSON.stringify(x));
-
 /**
- * @param {object} game  the current game state (ctl.game()); the viewer must be the seat to act
+ * @param {object} simState  a copy of the live state (the kit's shell: the engine's tournament is simState.match); the viewer must be the seat to act
  * @param {string} card  a card id the seat holds
- * @param {{ breach?: boolean }} [opts]  breach: the Whale card would be played with the card
+ * @param {{ type: 'play', card: string, breach?: boolean }} [action]  breach: the Whale card would be played with the card
  * @returns {null | { kind: 'follow'|'lead', text: string, ghosts: {cell, dir, tone, stays, mid?}[] }}
  *   ghosts: tone 'sure' (certain), 'win' / 'lose' (leader's two possible outcomes);
  *   stays: the step is blocked at the edge, so the ghost sits on the whale's own cell;
  *   mid: a cell the whale passes through on the way (a Whale card walk), drawn smaller.
  */
-export function previewCard(game, card, { breach = false } = {}) {
-  if (!game || game.phase === 'over') return null;
+export function previewCard(simState, card, action) {
+  const game = simState && simState.match && simState.match.game;
+  const breach = !!(action && action.breach === true);
+  if (!game || game.phase === 'over' || simState.phase !== 'playing') return null;
   if (game.phase === 'follow') {
-    const copy = clone(game);
+    const copy = JSON.parse(JSON.stringify(game)); // the kit's copy stays untouched, so one copy may be asked about every card
     try {
       applyAction(copy, breach ? { type: 'play', card, breach: true } : { type: 'play', card }, {});
     } catch {

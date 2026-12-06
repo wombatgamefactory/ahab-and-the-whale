@@ -6,6 +6,7 @@
   <title>Ahab and the Whale</title>
   <meta name="description" content="Ahab and the Whale: a two-player trick-taking duel across a sea chart. The suit you lead is the wind that blows. Play against a bot or a friend in your browser.">
   <meta name="theme-color" content="#EDBE74">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon/favicon-32.png">
   <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon/favicon-64.png">
   <link rel="apple-touch-icon" href="assets/favicon/favicon-64.png">
@@ -52,15 +53,13 @@
     })();
   </script>
 
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Source+Sans+3:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="kit.css">
   <link rel="stylesheet" href="style.css">
 </head>
 <body data-screen="landing">
   <main id="app"><noscript>Ahab and the Whale needs JavaScript to run in the browser.</noscript></main>
   <div id="dialog-root"></div>
   <div id="live" class="sr-only" role="status" aria-live="polite"></div>
-  <script type="module" src="src/ui/main.js"></script>
+  <script type="module" src="src/kit/app.js"></script>
 </body>
 </html>

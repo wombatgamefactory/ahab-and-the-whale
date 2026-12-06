@@ -1,14 +1,13 @@
-// rng.js - the seeded random number generator (mulberry32).
+// rng.js - the seeded random number generator (mulberry32). Game-agnostic: keep as it is.
 //
 // An RNG is a plain JSON object `{ s: <int32> }`; every function advances it in place.
 // Nothing in src/engine or src/bots may use any other source of randomness.
 //
 // Streams, never mixed:
-//   - the GAME stream lives at `state.rng` (deal and random first leader);
-//   - a TOURNAMENT keeps its own stream for game 1's first leader, and derives each
-//     game's seed from (tournament seed, game number) with deriveSeed;
+//   - the GAME stream lives at `state.rng` (the random first dealer, then every hand's shuffle);
 //   - each BOT gets its own stream from the driver (deriveSeed(seed, 'bot', seat)),
-//     so a bot's choices never change the shuffles.
+//     so a bot's choices never change the shuffles;
+//   - a simulator derives each game's seed from (run seed, game index) with deriveSeed.
 
 /** Turns any seed (integer or string) into a well-mixed int32. */
 export function hashSeed(seed) {

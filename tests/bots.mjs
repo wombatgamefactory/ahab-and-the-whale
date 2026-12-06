@@ -29,7 +29,7 @@ import {
 import { getBot, botLevels } from '../src/bots/index.js';
 import { GREEDY_PARAMS, cardObj, roleIndex, greedyModelFor } from '../src/bots/greedy.js';
 import { LOOKAHEAD_PARAMS, lookaheadInternals, lookaheadChoose } from '../src/bots/lookahead.js';
-import { createController } from '../src/ui/controller.js';
+import { createController } from '../src/kit/controller.js';
 import { suite } from './lib.mjs';
 
 const { check, done } = suite('bots');
@@ -433,12 +433,12 @@ const pct = (x, n) => `${((100 * x) / n).toFixed(1)}%`;
 
 // ---------- 8. through the controller ----------
 {
-  const single = createController({ seats: [{ type: 'medium' }, { type: 'hard' }], roleChoices: ['random', 'random'], mode: 'single', seed: 4242 });
+  const single = createController({ seats: [{ type: 'medium' }, { type: 'hard' }], extras: { roles: ['random', 'random'], mode: 'single' }, seed: 4242 });
   single.runBots();
   check('controller: medium v hard single game finishes, no refusals', single.isFinished() && single.botRefusals === 0, `refusals ${single.botRefusals}`);
-  const t = createController({ seats: [{ type: 'hard' }, { type: 'medium' }], roleChoices: ['ahab', 'whale'], mode: 'tournament', seed: 4343 });
+  const t = createController({ seats: [{ type: 'hard' }, { type: 'medium' }], extras: { roles: ['ahab', 'whale'], mode: 'tournament' }, seed: 4343 });
   let guard = 0;
-  while (!t.isFinished() && guard++ < 10) { t.runBots(); if (t.canStartNextGame()) t.startNextGame(); }
+  while (!t.isFinished() && guard++ < 10) t.runBots(); // the bots deal the next hand themselves (Continue at each hand's end)
   check('controller: hard v medium tournament finishes, no refusals', t.isFinished() && t.botRefusals === 0, `refusals ${t.botRefusals}`);
 }
 

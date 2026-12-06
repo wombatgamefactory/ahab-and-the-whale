@@ -1,22 +1,10 @@
-// lib.mjs - a tiny check harness shared by the suites (no framework).
+// lib.mjs - this game's test helpers (scenario, play, conservation). The check harness itself (suite, roundTrip,
+// same, throws) is the kit's, tests/kit/lib.mjs, and is re-exported below so a game suite keeps importing
+// everything from './lib.mjs'.
 
-import { createGame, applyAction } from '../src/engine/index.js';
+import { createGame, applyAction, fullDeck } from '../src/engine/index.js';
 
-export function suite(name) {
-  let pass = 0;
-  const failures = [];
-  function check(label, cond, detail = '') {
-    if (cond) pass++;
-    else failures.push(`${label}${detail ? ` -- ${detail}` : ''}`);
-  }
-  function done() {
-    for (const f of failures) console.log(`  FAIL ${f}`);
-    console.log(`${name}: ${pass} passed, ${failures.length} failed`);
-    if (failures.length) process.exitCode = 1;
-    return failures.length === 0;
-  }
-  return { check, done };
-}
+export { suite, roundTrip, same, throws } from './kit/lib.mjs';
 
 /** A hand-built game: fixed hands by seat, a forced first leader, optional whale cell. */
 export function scenario({ hands, leader = 0, whale = null, rules = {}, roles = ['ahab', 'whale'] }) {
@@ -32,4 +20,17 @@ export function play(state, ...cards) {
   return events;
 }
 
-export const roundTrip = (x) => JSON.parse(JSON.stringify(x));
+/**
+ * Every card of the deck is in exactly one place: a hand, the unused pile, or a played trick (of the hand in play).
+ * Takes a game, a tournament state or the kit's shell. Returns { ok, problem }.
+ */
+export function conservation(state) {
+  const g = state.match ? state.match.game : (state.kind === 'tournament' ? state.game : state);
+  const all = [...g.hands[0], ...g.hands[1], ...g.unused, ...g.tricks.flatMap((t) => [t.lead, t.follow]), ...(g.lead ? [g.lead] : [])];
+  const deck = fullDeck(g.rules.MAX_RANK);
+  if (all.length !== deck.length) return { ok: false, problem: `${all.length} cards placed, the deck has ${deck.length}` };
+  const seen = new Set(all);
+  if (seen.size !== all.length) return { ok: false, problem: 'a card is in two places' };
+  const missing = deck.filter((c) => !seen.has(c));
+  return missing.length ? { ok: false, problem: `missing ${missing.join(' ')}` } : { ok: true, problem: null };
+}

@@ -11,9 +11,9 @@ The Whale leads the first trick of every hand, and holds the **Move Twice card**
 ## What is in the game
 
 - The full game (first to win three hands, roles swapping and the Move Twice card resetting every hand; the code calls it a tournament, and each hand a game), or a single hand.
-- Each seat can be a Human or an Easy, Medium or Hard bot. Two humans can pass and play on one device (the hands are hidden between turns). Two bots play each other, which is a good way to watch a game.
+- Each seat can be a Human or an Easy, Medium or Hard bot, and plays Ahab, the Whale or a random role (the other seat takes the other). Two humans can pass and play on one device (the hands are hidden between turns). Two bots play each other, which is a good way to watch a game.
 - A preview as you hover over (or tap) a card: where the whale would go. A human Whale has a switch, "Play Move Twice: this trick moves the whale 2 steps", above the hand; with it on, the preview shows the two-step move. Bot Whales use the card by a fixed rule (never before trick 7), and a breach by anyone is shown on the card, the chart (the two steps are numbered), the trick area and the trick log.
-- A local stats screen with CSV and JSON export, including how often, and on which trick, the Move Twice card was used. Results stay in your browser; nothing about who won is sent anywhere. The live site counts anonymous usage (games started and finished, never results) with Google Analytics, behind a cookie-consent banner; neither loads on localhost.
+- A local stats screen with CSV and JSON export (one row for each game, with its hands), including how often, and on which trick, the Move Twice card was used. Results stay in your browser; nothing about who won is sent anywhere. The live site counts anonymous usage (games started and finished, never results) with Google Analytics, behind a cookie-consent banner; neither loads on localhost.
 - The printed rule book, as a PDF, in [`rules/`](rules/ahab-and-the-whale-rule-book-v10.pdf), and a short how-to-play on the page.
 - A built-in "report a problem" button (also Ctrl+Shift+B) that saves a JSON snapshot of the game as it stands, for bug reports.
 
@@ -31,23 +31,26 @@ Two URL options are handy while testing: `?seed=7` makes the deals repeatable, a
 
 ## Tests
 
+The page shell, the local stats, the analytics, the bug report and the shared test suites are one shared browser game kit (the files in `src/kit/`, `tests/kit/` and `kit.css`, listed in `kit-lock.json`). They are the same in every game that uses the kit and are never edited here. The game keeps its engine, its bots, the sea chart and its screens, and one file that joins them to the kit, `src/game/port.js`.
+
 ```sh
 npm test
 ```
 
-Runs every Node test suite: the rules (including the Move Twice card), a replay of games recorded from an independent Python implementation (card on and off), a smoke test that plays thousands of bot games, the bots, the game controller, the stats store and the interface helpers. It takes about half a minute and needs only Node.js.
+Runs every Node test suite: the kit's (the port's contract, purity, a smoke run of the game through its port, the controller, the bot driver, the stats, analytics and bug report, the page's markup) and the game's own (the rules including the Move Twice card, a replay of games recorded from an independent Python implementation with the card on and off, an engine smoke run of thousands of bot games, the bots, the game flow, the stats of a whole game, the interface helpers). `npm run test:engine` runs only the engine and the bots.
 
 ```sh
 npm run test:browser
 ```
 
-Drives the real page in headless Chromium: it plays full games against each bot, pass-and-play, a tournament, the Move Twice card (switch, two-step move, the card turning over, a bot Whale playing it), the stats screen and exports, the bug reporter and several screen widths. This one needs [Playwright](https://playwright.dev) (`npm install -g playwright`, then `npx playwright install chromium`); the tests look for it in the global npm folder, or in the folder named by the `PLAYWRIGHT_PATH` environment variable.
+Drives the real page in headless Chromium: the kit's checks of the page and the stats screen, then the game's own (full games against each bot, pass-and-play, a full game with role swaps, the Move Twice card with its switch, the two-step move, the card turning over and a bot Whale playing it, the whale sliding, the stats screen, the exports and several screen widths). `npm run test:ui` runs only the first of the two. This needs [Playwright](https://playwright.dev) (`npm install -g playwright`, then `npx playwright install chromium`); the tests look for it in the global npm folder, or in the folder named by the `PLAYWRIGHT_PATH` environment variable.
 
-Two more scripts are for people preparing a release:
+Three more scripts are for people preparing a release:
 
 ```sh
-npm run qa      # a longer browser run from a sub-path, with screenshots in your temp folder
-npm run sweep   # checks that nothing private or oversized is in the files that would be published
+npm run qa           # a longer browser run from a sub-path, with screenshots in your temp folder
+npm run sweep        # checks that nothing private or oversized is in the files that would be published
+npm run sweep:plant  # proves the sweep catches a planted leak
 ```
 
 ## Simulations
@@ -69,13 +72,21 @@ The header of `tests/sim.mjs` lists every option; any rule constant can be chang
 ## Project layout
 
 ```text
-index.html, style.css      the page and its styles
+index.html, style.css      the page (its entry is src/kit/app.js) and the game's own styles
+kit.css                    the shared page shell's styles (shared, never edited here)
 src/engine/                the rules: pure functions on a plain-JSON game state (no DOM, no clock)
 src/bots/                  Easy (random), Medium (greedy) and Hard (look-ahead) bots
-src/ui/                    the interface: setup page, game screen, stats, bug reporter, analytics
+src/game/                  what joins the game to the kit: port.js (the one file the kit reads), the engine shell
+                           (a match of hands as the kit plays it), the bots as the kit sees them, the stats spec
+src/ui/                    the game's own screens: the sea chart, seats, hand, trick and log, the setup fields,
+                           How to play, the whale's movement (the page itself is the kit)
+src/kit/                   the shared page shell, stats, analytics, bug report and bot driver (shared, never edited here)
+src/game-config.js         the game's name, address and rule book file
 assets/                    runtime art, and manifest.json listing every image
 rules/                     the printed rule book v10 (PDF)
-tests/                     Node suites, Playwright suites, the simulator and tests/qa (QA run and sweep)
+tests/                     the game's Node and Playwright suites, the simulator, tests/qa (the game's QA scenarios),
+                           tests/game-support.mjs (what the kit's tests need to know about the game)
+tests/kit/                 the shared test suites and kit-lock.json's hashes (shared, never edited here)
 ```
 
 The engine never touches the page, so the same code runs in the browser, in the Node tests and in the simulator. Hard-bot moves are worked out in a Web Worker so the page stays responsive.

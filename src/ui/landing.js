@@ -1,20 +1,14 @@
-// landing.js - the landing page, which is also the setup screen (a sell sheet with a form in it),
-// and the How to play text that the in-game Rules dialog reuses. Pure string builders plus two
-// small form helpers; main.js owns the wiring.
+// landing.js - what is Ahab and the Whale's own on the setup page: the hero, the sub-line, the at-a-glance strip,
+// How to play (on the page and in the dialog), and the fields the kit's setup form has no place for: which role each
+// seat plays and whether to play a full game or a single hand. The page and the form are src/kit/landing.js.
+// Pure string builders plus two small form helpers.
 
 import { assetUrl, img } from './assets.js';
 import { esc, arrowImg, windGlyph } from './components.js';
+import { RULEBOOK_URL } from '../game-config.js';
 
-// The one place that names the bundled rule book: change this line (and the file in rules/) for a new version.
-export const RULEBOOK_URL = 'rules/ahab-and-the-whale-rule-book-v10.pdf';
+export { RULEBOOK_URL };
 export const RULEBOOK_VERSION = (/-(v\d+)\.pdf$/.exec(RULEBOOK_URL) || [])[1] || '';
-
-export const DEFAULT_SETUP = {
-  types: ['human', 'easy'],
-  roles: ['random', 'random'],
-  names: ['', ''],
-  mode: 'tournament', // the full game (rule book v10): first to 3 hands
-};
 
 const ICON_PLAYERS = '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="13" cy="12" r="6" fill="#EDBE74"/><path d="M3 34c0-7 4.5-12 10-12s10 5 10 12z" fill="#EDBE74"/><circle cx="28" cy="12" r="6" fill="#D9622B"/><path d="M18 34c0-7 4.5-12 10-12s10 5 10 12z" fill="#D9622B"/></svg>';
 const ICON_TIME = '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="15" fill="none" stroke="#EDBE74" stroke-width="3"/><path d="M20 10v10l7 4" stroke="#D9622B" stroke-width="3.2" stroke-linecap="round" fill="none"/></svg>';
@@ -47,115 +41,80 @@ export function howToPlayHtml() {
   </div>`;
 }
 
-// ---------- the page ----------
 
-function heroHtml() {
+export const SUB_LINE = 'A two-player trick-taking duel on a sea chart. Lead and win, the whale goes forward. Lead and lose, it goes backwards. And once a hand, the Whale can play Move Twice.';
+
+export const STRIP = [
+  { icon: ICON_PLAYERS, value: '2', label: 'Players' },
+  { icon: ICON_TIME, value: '30', label: 'Minutes' },
+  { icon: ICON_AGE, value: '10+', label: 'Ages' },
+];
+
+// ---------- the hero ----------
+
+/** The hero art, then the kicker and the title (the kit adds the hook and the sub-line below). */
+export function heroHtml() {
   const wide = assetUrl('hero-wide');
   const source = wide ? `<source media="(min-width: 760px)" srcset="${wide}">` : '';
   const fallback = img('hero-square', { alt: 'Captain Ahab in his whaleboat hauls on the line to the white whale, in a folk-print border.', cls: 'hero__img', label: 'Ahab and the Whale' });
-  return `<div class="hero__art"><picture>${source}${fallback}</picture></div>`;
-}
-
-function seatFieldset(i, levels, setup) {
-  const type = setup.types[i];
-  const role = setup.roles[i];
-  const typeOpts = [{ id: 'human', label: 'Human' }, ...levels.map((l) => ({ id: l.id, label: `${l.label} bot` }))]
-    .map((o) => `<option value="${esc(o.id)}"${o.id === type ? ' selected' : ''}>${esc(o.label)}</option>`).join('');
-  const roleOpts = [['random', 'Random'], ['ahab', 'Ahab'], ['whale', 'The Whale']]
-    .map(([v, l]) => `<option value="${v}"${v === role ? ' selected' : ''}>${l}</option>`).join('');
-  return `<fieldset class="seatform">
-      <legend>Seat ${i + 1}</legend>
-      <label class="field"><span>Player</span><select name="type${i}">${typeOpts}</select></label>
-      <label class="field"><span>Plays as</span><select name="role${i}">${roleOpts}</select></label>
-      <label class="field"><span>Name <small>(optional)</small></span><input name="name${i}" type="text" maxlength="20" autocomplete="off" value="${esc(setup.names[i])}" placeholder="${i === 0 ? 'You' : 'Seat 2'}"></label>
-    </fieldset>`;
-}
-
-/** The whole landing / setup page. `levels` is botLevels(); `setup` the form defaults; `message` an error. */
-export function landingHtml(levels, setup = DEFAULT_SETUP, message = '') {
-  return `<div class="landing">
-    <nav class="topnav" aria-label="Site">
-      <span class="topnav__brand">Ahab and the Whale</span>
-      <span class="topnav__links">
-        <button type="button" class="linkbtn" data-action="open-rules">Rules</button>
-        <button type="button" class="linkbtn" data-action="open-stats">Stats</button>
-      </span>
-    </nav>
-    <header class="hero">
-      ${heroHtml()}
-      <div class="hero__text">
+  return `<div class="hero__art"><picture>${source}${fallback}</picture></div>
+      <div class="hero__text hero__text--title">
         <p class="hero__kicker">After Herman Melville's <i>Moby-Dick</i></p>
-        <h1 class="hero__title">Ahab <span>and the</span> Whale</h1>
-        <p class="hero__hook">The suit you lead is the wind that blows.</p>
-        <p class="hero__sub">A two-player trick-taking duel on a sea chart. Lead and win, the whale goes forward. Lead and lose, it goes backwards. And once a hand, the Whale can play Move Twice.</p>
-      </div>
-    </header>
-    <ul class="stats" aria-label="At a glance">
-      <li>${ICON_PLAYERS}<div><b>2</b><span>Players</span></div></li>
-      <li>${ICON_TIME}<div><b>30</b><span>Minutes</span></div></li>
-      <li>${ICON_AGE}<div><b>10+</b><span>Ages</span></div></li>
-    </ul>
-    <section class="panel setup-panel" aria-labelledby="setup-title">
-      <h2 id="setup-title">Set sail</h2>
-      <form id="setup-form" novalidate>
-        <div class="setup__seats">${seatFieldset(0, levels, setup)}${seatFieldset(1, levels, setup)}</div>
-        <fieldset class="modeform">
-          <legend>Mode</legend>
-          <label class="radio"><input type="radio" name="mode" value="tournament"${setup.mode === 'tournament' ? ' checked' : ''}> <span><b>Full game</b> First to win 3 hands, about 30 minutes. Roles swap after every hand.</span></label>
-          <label class="radio"><input type="radio" name="mode" value="single"${setup.mode === 'single' ? ' checked' : ''}> <span><b>Single hand</b> Twelve tricks, about ten minutes.</span></label>
-        </fieldset>
-        <p class="hint">Set both seats to bots to watch a game. Set both to Human to pass and play on one device.</p>
-        <p class="form-msg" role="alert">${esc(message)}</p>
-        <button type="submit" class="btn btn--primary btn--big">Set sail</button>
-      </form>
-    </section>
-    <section class="panel" id="how" aria-labelledby="how-title">
-      <h2 id="how-title">How to play</h2>
-      ${howToPlayHtml()}
-    </section>
-    <footer class="footer">
-      <span><b>Dean Morris</b> &middot; Wombat Game Factory &middot; London, UK</span>
-      <span>Rule book ${RULEBOOK_VERSION} &middot; Prototype art</span>
-    </footer>
-  </div>`;
+        <p class="hero__title">Ahab <span>and the</span> Whale</p>
+      </div>`;
 }
 
-// ---------- form helpers ----------
+// ---------- the setup fields the kit's form has no place for (kit 2.1 setup extras) ----------
+
+const ROLE_CHOICES = [['random', 'Random'], ['ahab', 'Ahab'], ['whale', 'The Whale']];
+const MODES = ['tournament', 'single'];
+
+/** The roles and the mode a setup holds: undefined extras (the first page load) give the defaults. */
+export function extrasOf(setup) {
+  const e = (setup && setup.extras) || {};
+  return {
+    roles: Array.isArray(e.roles) && e.roles.length === 2 ? e.roles : ['random', 'random'],
+    mode: MODES.includes(e.mode) ? e.mode : 'tournament', // the full game (rule book v10): first to 3 hands
+  };
+}
+
+/** "Plays as" for one seat, inside the seat's fieldset. */
+export function seatFieldsHtml(i, setup) {
+  const role = extrasOf(setup).roles[i];
+  const opts = ROLE_CHOICES.map(([v, l]) => `<option value="${v}"${v === role ? ' selected' : ''}>${l}</option>`).join('');
+  return `<label class="field"><span>Plays as</span><select name="role${i}">${opts}</select></label>`;
+}
+
+/** The match length, after the seats. */
+export function extraFieldsHtml(setup) {
+  const { mode } = extrasOf(setup);
+  return `<fieldset class="modeform">
+          <legend>Mode</legend>
+          <label class="radio"><input type="radio" name="mode" value="tournament"${mode === 'tournament' ? ' checked' : ''}> <span><b>Full game</b> First to win 3 hands, about 30 minutes. Roles swap after every hand.</span></label>
+          <label class="radio"><input type="radio" name="mode" value="single"${mode === 'single' ? ' checked' : ''}> <span><b>Single hand</b> Twelve tricks, about ten minutes.</span></label>
+        </fieldset>`;
+}
+
+/** Reads the fields into the setup's extras (plain JSON). A form without them gives the defaults. */
+export function readExtras(form) {
+  const v = (n) => (form.elements && form.elements[n] ? form.elements[n].value : '');
+  const checked = form.querySelector ? form.querySelector('input[name="mode"]:checked') : null;
+  return {
+    roles: [v('role0') || 'random', v('role1') || 'random'],
+    mode: checked && MODES.includes(checked.value) ? checked.value : 'tournament',
+  };
+}
 
 /**
  * Keeps the role selects honest (no two fixed seats on the same role): a role chosen on one
  * seat is disabled on the other, and a clash is reset to Random.
  */
-export function syncSetupForm(form) {
-  const roles = [form.elements.role0, form.elements.role1];
+export function syncExtras(form) {
+  const roles = [form.elements && form.elements.role0, form.elements && form.elements.role1];
+  if (!roles[0] || !roles[1]) return;
   roles.forEach((sel, i) => {
     const other = roles[1 - i];
     for (const opt of sel.options) opt.disabled = opt.value !== 'random' && opt.value === other.value;
     if (sel.selectedOptions[0] && sel.selectedOptions[0].disabled) sel.value = 'random';
-  });
-}
-
-/** Reads the form into a setup object (never throws). */
-export function readSetup(form) {
-  const v = (n) => (form.elements[n] ? form.elements[n].value : '');
-  const mode = (form.querySelector('input[name="mode"]:checked') || {}).value || 'single';
-  return {
-    types: [v('type0'), v('type1')],
-    roles: [v('role0') || 'random', v('role1') || 'random'],
-    names: [v('name0').trim(), v('name1').trim()],
-    mode,
-  };
-}
-
-/** Default display names for a setup: "You" for a lone human, "Player n" for two, "Easy bot" for bots. */
-export function defaultNames(setup, levels) {
-  const humans = setup.types.filter((t) => t === 'human').length;
-  const labels = setup.types.map((t) => (t === 'human' ? null : (levels.find((l) => l.id === t) || { label: t }).label));
-  const botSame = setup.types[0] !== 'human' && setup.types[0] === setup.types[1];
-  return setup.types.map((t, i) => {
-    const typed = setup.names[i];
-    if (typed) return typed;
-    if (t === 'human') return humans === 2 ? `Player ${i + 1}` : 'You';
-    return botSame ? `${labels[i]} bot ${i + 1}` : `${labels[i]} bot`;
   });
 }
