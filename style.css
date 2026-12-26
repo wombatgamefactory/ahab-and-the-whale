@@ -516,6 +516,12 @@ a { color: var(--deep); font-weight: 700; }
   .seat__back { width: 12px; }
   .seat__back:last-of-type { width: 28px; }
   .seat__back img, .seat__back .asset-chip { width: 28px; height: 39px; }
+  /* the opponent's panel when it holds the once-a-hand card: a tight stack of card backs over the status, so the name and the goal keep their room beside the once-a-hand card (12 or 13 backs side by side squeezed them to a word a line and pushed the hand off the screen) */
+  .g-opp .seat:has(.seat__card) .seat__side { flex: none; flex-direction: column; align-items: flex-end; gap: 2px; }
+  .g-opp .seat:has(.seat__card) .seat__back { width: 5px; }
+  .g-opp .seat:has(.seat__card) .seat__back:last-of-type { width: 28px; }
+  .g-opp .seat:has(.seat__card) .seat__body { min-width: 150px; }
+  .g-opp .seat:has(.seat__card) .seat__card { max-width: 38%; }
 }
 
 /* ---------- reduced motion ---------- */
