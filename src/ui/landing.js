@@ -104,7 +104,7 @@ export function extrasOf(setup) {
   const e = (setup && setup.extras) || {};
   return {
     roles: Array.isArray(e.roles) && e.roles.length === 2 ? e.roles : ['random', 'random'],
-    mode: MODES.includes(e.mode) ? e.mode : 'tournament', // the full game (rule book v10): first to 3 hands
+    mode: MODES.includes(e.mode) ? e.mode : 'tournament', // the full game (rule book v11): first to 3 hands
     level: LEVEL_IDS.includes(e.level) ? e.level : FIRST_VISIT_LEVEL,
   };
 }

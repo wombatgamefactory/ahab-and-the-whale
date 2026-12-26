@@ -315,9 +315,9 @@ const bre = (card) => ({ type: 'play', card, breach: true });
 
 // ---------- the setup page's content ----------
 {
-  check('rule book link points at v10', RULEBOOK_URL === 'rules/ahab-and-the-whale-rule-book-v10.pdf' && RULEBOOK_VERSION === 'v10' && port.identity.rulebookUrl === RULEBOOK_URL && FOOTER_VERSION === 'Rule book v10 · Prototype art' && port.identity.footer === FOOTER_VERSION);
+  check('rule book link points at v11', RULEBOOK_URL === 'rules/ahab-and-the-whale-rule-book-v11.pdf' && RULEBOOK_VERSION === 'v11' && port.identity.rulebookUrl === RULEBOOK_URL && FOOTER_VERSION === 'Rule book v11 · Prototype art' && port.identity.footer === FOOTER_VERSION);
   const how = howToPlayHtml();
-  check('how to play explains the Whale card and the first lead', /The Move Twice card/.test(how) && /2 steps/.test(how) && /The Whale leads the first trick of every hand/.test(how) && /rule-book-v10\.pdf/.test(how) && /face down/.test(how) && /face up/.test(how) && !/—/.test(how));
+  check('how to play explains the Whale card and the first lead', /The Move Twice card/.test(how) && /2 steps/.test(how) && /The Whale leads the first trick of every hand/.test(how) && /rule-book-v11\.pdf/.test(how) && /face down/.test(how) && /face up/.test(how) && !/—/.test(how));
   check('how to play keeps the rule book link as the kit counts it (data-action="rulebook")', /data-action="rulebook"/.test(how));
   const text = whaleCardCaption('waiting', null).sub + whaleCardCaption('breach', { n: 2, steps: 2 }).sub;
   check('no em-dashes in the Whale card wording', !/—/.test(text));
