@@ -50,6 +50,11 @@ export const VARIANTS = [
     description: 'The sea chart is N x N (odd).' },
   { name: 'HARPOON_RADIUS', type: 'integer', min: 0, max: 6, default: 2, rule: 'R1.6',
     description: 'Harpoon range = cells within this Chebyshev distance of the centre.' },
+  // Where the open sea begins (R13.1). The Beginner mode's 3x3 harpoon range leaves two rings outside it, and both
+  // are open sea. The default is the simulator's meaning: the outer ring, whatever the radius.
+  { name: 'OPEN_SEA', type: 'enum', values: ['outer_ring', 'outside_range'], implemented: ['outer_ring', 'outside_range'],
+    default: 'outer_ring', rule: 'R1.6, R13.1',
+    description: 'outer_ring = only the outermost ring is open sea; outside_range = every cell outside harpoon range is.' },
   { name: 'MAX_RANK', type: 'integer', min: 1, max: 20, default: 9, rule: 'R1.1',
     description: 'Each wind runs 1..MAX_RANK.' },
   { name: 'HAND_SIZE', type: 'integer', min: 1, max: 40, default: 12, rule: 'R2.2, R3.5',

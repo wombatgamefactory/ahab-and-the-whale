@@ -28,8 +28,8 @@
 //   * hand over: Greedy's position model `terminal` (in harpoon range = 1, open sea or outside = 0);
 //   * horizon reached before the hand ends: Greedy's `u` utility of the cell with the tricks left;
 //   * then blended with a small shaped term, shape * (1 - d / c) (d = distance of the whale from the
-//     centre, c = distance to open sea), so a rollout that ends near the edge scores a little worse
-//     for Ahab than one that ends near the centre even when both miss or make the range.
+//     centre, c = distance from the centre to the edge of the chart), so a rollout that ends near the edge
+//     scores a little worse for Ahab than one that ends near the centre even when both miss or make the range.
 //
 // Speed-up that does not change the answer: a single legal card is returned at once; cards that no
 // unknown card separates within a suit are interchangeable, so only the lowest of each such run is

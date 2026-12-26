@@ -31,7 +31,7 @@
 //   value plus lead retention, minus the card cost. Leading into a shown void is therefore chosen
 //   when the forced result favours it.
 
-import { legalCardsFromView, actionWithPolicy, shownVoids, unknownCards, rngNext } from '../engine/index.js';
+import { legalCardsFromView, actionWithPolicy, shownVoids, unknownCards, rngNext, isOpenSea } from '../engine/index.js';
 
 /**
  * Tuning constants (Python names and comments kept). Pass a modified copy to createGreedyModel to
@@ -127,7 +127,7 @@ const MODELS = new Map();
 
 /** The shared model for a resolved rules object (view.rules). Caches hold pure values only. */
 export function greedyModelFor(rules) {
-  const key = [rules.GRID_SIZE, rules.HARPOON_RADIUS, rules.MAX_RANK, rules.HAND_SIZE, rules.VOID_RULE, rules.ESCAPE_CHECK, rules.LEAD_RESTRICTION].join('|');
+  const key = [rules.GRID_SIZE, rules.HARPOON_RADIUS, rules.OPEN_SEA, rules.MAX_RANK, rules.HAND_SIZE, rules.VOID_RULE, rules.ESCAPE_CHECK, rules.LEAD_RESTRICTION].join('|');
   let m = MODELS.get(key);
   if (m === undefined) {
     m = createGreedyModel(rules);
@@ -161,7 +161,7 @@ export function createGreedyModel(rules, params = GREEDY_PARAMS) {
   for (let y = 0; y < N; y++) {
     for (let x = 0; x < N; x++) {
       const cell = y * N + x;
-      rim[cell] = x === 0 || y === 0 || x === N - 1 || y === N - 1 ? 1 : 0;
+      rim[cell] = isOpenSea({ x, y }, rules) ? 1 : 0; // every open-sea cell, not only the rim of the chart (R13.1)
       const d = Math.max(Math.abs(x - CENTRE), Math.abs(y - CENTRE));
       centreDist[cell] = d;
       inRange[cell] = d <= rules.HARPOON_RADIUS ? 1 : 0;

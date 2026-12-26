@@ -9,7 +9,7 @@ import { isOpenSea, inHarpoonRange } from './board.js';
  * reason: 'open-sea' (R5.1, Whale wins), 'harpoon-range' (R5.1, Ahab wins),
  *         'escape' (ESCAPE_CHECK immediate variant: reached open sea mid-game),
  *         'outside-range' (only possible when HARPOON_RADIUS leaves a gap between
- *         harpoon range and open sea; the Whale wins, as in the sim's defaults).
+ *         harpoon range and open sea, which OPEN_SEA 'outside_range' closes; the Whale wins, as in the sim's defaults).
  * @param {object} game  a game state
  * @param {boolean} escaped  the game ended early by an immediate escape
  * @returns {{ winnerRole: string, winnerSeat: number, whale: {x:number,y:number}, reason: string, tricksPlayed: number }}

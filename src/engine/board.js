@@ -20,8 +20,9 @@ export function centreDistance(cell, rules) {
   return Math.max(Math.abs(cell.x - c), Math.abs(cell.y - c));
 }
 
-/** Open sea = the outer ring (R1.6). */
+/** Open sea = the outer ring (R1.6), or with OPEN_SEA 'outside_range' every cell outside harpoon range (R13.1). */
 export function isOpenSea(cell, rules) {
+  if (rules.OPEN_SEA === 'outside_range') return !inHarpoonRange(cell, rules);
   const last = rules.GRID_SIZE - 1;
   return cell.x === 0 || cell.y === 0 || cell.x === last || cell.y === last;
 }

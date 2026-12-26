@@ -153,7 +153,8 @@ function playGame({ levels, seed, roles = ['ahab', 'whale'], rules = {}, firstLe
 // reach the same decisions, the same cells and the same "card still unplayed" state).
 {
   const { simFromWorld, playOut, legalFor, resolveTrick, leaderBreachSim, followerBreachSim } = lookaheadInternals;
-  const RULESETS = [{}, { VOID_RULE: 'none' }, { VOID_RULE: 'calm' }, { LEAD_RESTRICTION: 'not_previous' }, { LEAD_RESTRICTION: 'not_own_previous' }, { ESCAPE_CHECK: 'immediate' }, { WHALE_CARD_FROM_TRICK: 1, WHALE_CARD_LEAD_MIN_P: 0.0 }];
+  const RULESETS = [{}, { VOID_RULE: 'none' }, { VOID_RULE: 'calm' }, { LEAD_RESTRICTION: 'not_previous' }, { LEAD_RESTRICTION: 'not_own_previous' }, { ESCAPE_CHECK: 'immediate' }, { WHALE_CARD_FROM_TRICK: 1, WHALE_CARD_LEAD_MIN_P: 0.0 },
+    { HARPOON_RADIUS: 1, OPEN_SEA: 'outside_range', WHALE_CARD_FROM_TRICK: 1, WHALE_CARD_LEAD_MIN_P: 0.0 }, { MAX_RANK: 7, HAND_SIZE: 13 }];
   for (const useCard of [false, true]) {
     let steps = 0; let bad = 0; let breaches = 0; const notes = [];
     for (const [ri, rules] of RULESETS.entries()) {

@@ -7,9 +7,9 @@ import { DEFAULT_RULES } from '../src/engine/index.js';
 import { conservation as gameConservation } from './lib.mjs';
 
 /** Node suites of this game's own, run after the kit's (names under tests/). A missing file is skipped with a note. */
-export const NODE_SUITES = ['rules.mjs', 'conformance.mjs', 'bots.mjs', 'sim-check.mjs', 'smoke-game.mjs', 'controller-game.mjs', 'stats-game.mjs', 'ui-game.mjs'];
+export const NODE_SUITES = ['rules.mjs', 'conformance.mjs', 'modes.mjs', 'bots.mjs', 'sim-check.mjs', 'smoke-game.mjs', 'controller-game.mjs', 'stats-game.mjs', 'ui-game.mjs'];
 /** The subset that needs only the engine and bots (run-all --engine). */
-export const ENGINE_SUITES = ['rules.mjs', 'conformance.mjs', 'bots.mjs', 'sim-check.mjs', 'smoke-game.mjs'];
+export const ENGINE_SUITES = ['rules.mjs', 'conformance.mjs', 'modes.mjs', 'bots.mjs', 'sim-check.mjs', 'smoke-game.mjs'];
 
 /**
  * The game's own browser suites (names under tests/), run by the kit's browser suites when they have finished
