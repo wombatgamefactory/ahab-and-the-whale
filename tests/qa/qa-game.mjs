@@ -196,9 +196,9 @@ for (const level of ['easy', 'medium', 'hard']) {
         return { dx: b.left + b.width / 2 - (g.left + (x + 0.5) * cell), dy: b.top + b.height / 2 - (g.top + (y + 0.5) * cell), x, y };
       });
       check('end frame: mini-board whale centred on its cell', Math.abs(endOk.dx) < 2 && Math.abs(endOk.dy) < 2, JSON.stringify(endOk));
-      const outer = endOk.x === 0 || endOk.y === 0 || endOk.x === 6 || endOk.y === 6;
+      const outer = endOk.x < 2 || endOk.y < 2 || endOk.x > 4 || endOk.y > 4; // the first-visit mode is Beginner
       const winnerText = await page.textContent('.end .end__line');
-      check('end frame verdict agrees with the whale position (outer ring = Whale wins)', outer === /the Whale wins/.test(winnerText), `${winnerText} at ${endOk.x},${endOk.y}`);
+      check('end frame verdict agrees with the whale position (the two outer rings = Whale wins)', outer === /the Whale wins/.test(winnerText), `${winnerText} at ${endOk.x},${endOk.y}`);
       if (level === 'hard') {
         const gap = await page.evaluate(() => window.__gap);
         check(`Hard bot: main thread never stalled (longest gap ${Math.round(gap)} ms < 250)`, gap < 250);

@@ -20,6 +20,9 @@ import {
   howToPlayHtml, RULEBOOK_VERSION, seatFieldsHtml, extraFieldsHtml, readExtras, syncExtras, extrasOf, SUB_LINE, STRIP, heroHtml,
 } from '../src/ui/landing.js';
 import { RULEBOOK_URL, FOOTER_VERSION } from '../src/game-config.js';
+import { LEVELS, LEVEL_IDS } from '../src/game/levels.js';
+import { modeLine, modeName, levelOfRules } from '../src/ui/text.js';
+import { boardArtId, builtInTable } from '../src/ui/assets.js';
 import * as port from '../src/game/port.js';
 import * as X from '../src/game/engine.js';
 import { getBot as portBot, botLevels as portLevels } from '../src/game/bots.js';
@@ -289,17 +292,20 @@ const bre = (card) => ({ type: 'play', card, breach: true });
 // ---------- the setup page's extras ----------
 {
   const setup0 = { players: 2, seats: [], rules: {} };
-  check('extras: the first page load (no extras yet) gives the defaults: Random and Random, the full game', same(extrasOf(setup0), { roles: ['random', 'random'], mode: 'tournament' }));
+  check('extras: the first page load (no extras yet) gives the defaults: Random and Random, the full game', same(extrasOf(setup0), { roles: ['random', 'random'], mode: 'tournament', level: 'beginner' }));
+  check('extras: a saved setup with no level gets Beginner and keeps the rest; a saved level is kept', same(extrasOf({ ...setup0, extras: { roles: ['ahab', 'whale'], mode: 'single' } }), { roles: ['ahab', 'whale'], mode: 'single', level: 'beginner' }) && extrasOf({ ...setup0, extras: { level: 'advanced' } }).level === 'advanced');
   const s0 = seatFieldsHtml(0, setup0);
   check('extras: a seat\'s "Plays as" select has Random, Ahab and The Whale, and Random is selected', /name="role0"/.test(s0) && /<option value="random" selected>Random/.test(s0) && /value="ahab"/.test(s0) && /value="whale">The Whale/.test(s0));
   check('extras: it follows what was read last (Play again and Change setup)', /<option value="whale" selected>/.test(seatFieldsHtml(1, { ...setup0, extras: { roles: ['ahab', 'whale'], mode: 'single' } })));
   const m = extraFieldsHtml(setup0);
-  check('extras: the mode is Full game (checked) or Single hand, with the old wording', /value="tournament" checked/.test(m) && /value="single"(?! checked)/.test(m) && /First to win 3 hands, about 30 minutes/.test(m) && /Twelve tricks, about ten minutes/.test(m) && /<legend>Mode<\/legend>/.test(m));
+  check('extras: the mode is Full game (checked) or Single hand, with the old wording', /value="tournament" checked/.test(m) && /value="single"(?! checked)/.test(m) && /First to win 3 hands, about 30 minutes/.test(m) && /12 tricks, about ten minutes/.test(m) && /<legend>Length<\/legend>/.test(m));
+  check('extras: the Mode choice is Beginner (checked), Regular, Advanced in that order, each with its line', /<legend>Mode<\/legend>/.test(m) && /value="beginner" checked[\s\S]*value="regular"(?! checked)[\s\S]*value="advanced"(?! checked)/.test(m) && LEVEL_IDS.every((id) => m.includes(modeLine(id))));
+  check('extras: a chosen level is checked, and the single hand gives its tricks', (() => { const h = extraFieldsHtml({ ...setup0, extras: { level: 'advanced' } }); return /value="advanced" checked/.test(h) && /13 tricks, about ten minutes/.test(h); })());
   check('extras: single is checked when it was chosen', /value="single" checked/.test(extraFieldsHtml({ ...setup0, extras: { mode: 'single' } })));
   const sel = (value) => ({ value, selectedOptions: [], options: ['random', 'ahab', 'whale'].map((v) => ({ value: v, disabled: false })) });
-  const form = (r0, r1, mode) => ({ elements: { role0: sel(r0), role1: sel(r1) }, querySelector: (q) => (q.includes('mode') && mode ? { value: mode } : null) });
-  check('extras: readExtras reads the roles and the mode', same(readExtras(form('ahab', 'whale', 'single')), { roles: ['ahab', 'whale'], mode: 'single' }) && same(readExtras(form('', 'ahab', null)), { roles: ['random', 'ahab'], mode: 'tournament' }));
-  check('extras: readExtras on a form without the fields gives the defaults and never throws', same(readExtras({ elements: {}, querySelector: () => null }), { roles: ['random', 'random'], mode: 'tournament' }));
+  const form = (r0, r1, mode, level) => ({ elements: { role0: sel(r0), role1: sel(r1) }, querySelector: (q) => (q.includes('name="mode"') && mode ? { value: mode } : (q.includes('name="level"') && level ? { value: level } : null)) });
+  check('extras: readExtras reads the roles, the length and the level', same(readExtras(form('ahab', 'whale', 'single', 'regular')), { roles: ['ahab', 'whale'], mode: 'single', level: 'regular' }) && same(readExtras(form('', 'ahab', null)), { roles: ['random', 'ahab'], mode: 'tournament', level: 'beginner' }));
+  check('extras: readExtras on a form without the fields gives the defaults and never throws', same(readExtras({ elements: {}, querySelector: () => null }), { roles: ['random', 'random'], mode: 'tournament', level: 'beginner' }));
   const f = form('ahab', 'ahab');
   f.elements.role0.selectedOptions = [{ disabled: false }]; f.elements.role1.selectedOptions = [{ disabled: true }];
   syncExtras(f);
@@ -317,6 +323,32 @@ const bre = (card) => ({ type: 'play', card, breach: true });
   check('no em-dashes in the Whale card wording', !/—/.test(text));
   check('the hero: the kicker and the title, the sub-line and the strip as before', /After Herman Melville/.test(heroHtml()) && /Ahab <span>and the<\/span> Whale/.test(heroHtml()) && /Move Twice/.test(SUB_LINE) && STRIP.map((x) => `${x.value} ${x.label}`).join('|') === '2 Players|30 Minutes|10+ Ages');
   check('the port\'s names are the ones the live game stored since it went up', same(port.names, { storeKey: 'ahab-stats-v1', archiveKey: 'ahab-bugreports-v1', exportPrefix: 'ahab', reportIdPrefix: 'ahab', analyticsName: 'ahab-and-the-whale' }));
+}
+
+// ---------- the three modes on the page ----------
+{
+  const blank = (h) => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const want = { beginner: ['3\u00d73', 'the two outer rings, 40 cells', 'Use all 36 cards', 'Deal 12 to each player and set the other 12 aside', '12 tricks a hand', 'numbered 1 to 9'], regular: ['5\u00d75', 'the outer ring, 24 cells', 'leaving 28 cards', 'Deal 12 to each player and set the other 4 aside', '12 tricks a hand', 'numbered 1 to 7'], advanced: ['5\u00d75', 'the outer ring, 24 cells', 'leaving 28 cards', 'Deal 13 to each player and set the other 2 aside', '13 tricks a hand', 'numbered 1 to 7'] };
+  for (const id of LEVEL_IDS) {
+    const { state } = X.startGame({ seed: 2, extras: { level: id, roles: ['whale', 'ahab'] } });
+    check(`${id}: the mode is read back from the resolved rules`, levelOfRules(state.rules) === id);
+    const how = blank(howToPlayHtml(state.rules));
+    check(`${id}: How to play gives this mode's zone, deal and tricks`, want[id].every((x) => how.includes(x)), want[id].filter((x) => !how.includes(x)).join(' | '));
+    check(`${id}: How to play has the table of the three modes and no old wording`, /Three ways to play/.test(how) && /Beginner Regular Advanced/.test(how) && !/trick 12|Twelve|outer ring of open sea/.test(how));
+    const ctl = createController({ seats: [{ type: 'human', name: 'Ann' }, { type: 'easy', name: 'Bob' }], extras: { level: id, mode: 'tournament', roles: ['whale', 'ahab'] }, seed: 31, autoPlayForced: false });
+    const vm = () => makeVm({ ctl, ui: { options: {}, selected: null, note: '', panels: {} }, board: boardFromState(ctl.state), log: [] });
+    const v0 = vm();
+    const table = tableHtml(v0);
+    const zone = (table.match(/cell--range/g) || []).length;
+    check(`${id}: the status names the mode; the table has its chart side and zone cells`, statusHtml(v0).includes(modeName(id)) && boardArtId(ctl.state.match.game.rules) === (id === 'beginner' ? 'board-3x3' : 'board-7x7') && zone === LEVELS[id].zoneSide ** 2 && /after the last trick/.test(table));
+    check(`${id}: ${LEVELS[id].handSize} cards in hand, trick 1 of ${LEVELS[id].tricks}`, (handBoxHtml(v0).match(/data-action="play"/g) || []).length === LEVELS[id].handSize && statusHtml(v0).includes(`<span>of ${LEVELS[id].tricks}</span>`) && /hand--long/.test(handBoxHtml(v0)) === (id === 'advanced'));
+    const rng = makeRng(`m${id}`);
+    let guard = 0;
+    while (!ctl.isDealEnd() && !ctl.isFinished() && guard++ < 200) { ctl.runBots(); if (ctl.isHumanTurn()) ctl.play(rngPick(rng, ctl.legalActions())); }
+    check(`${id}: the hand-end frame names the mode, after ${LEVELS[id].tricks} tricks`, dealEndPanel(vm()).html.includes(modeName(id)) && ctl.state.handLog[0].tricks.length === LEVELS[id].tricks);
+  }
+  check('modes: a game with no mode names none', modeName(null) === '' && !/status__mode|end__mode/.test(tableHtml(makeVm({ ctl: createController({ seats: [{ type: 'easy' }, { type: 'easy' }], seed: 3 }), ui: { options: {}, selected: null, note: '', panels: {} }, board: null, log: [] }))));
+  check('modes: the new chart is in the art table', builtInTable()['board-3x3'] === 'board/board-3x3.jpg');
 }
 
 // ---------- the engine shell the kit plays through ----------

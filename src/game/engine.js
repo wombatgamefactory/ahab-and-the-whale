@@ -47,6 +47,7 @@ export function legalActionsFromView(view) {
 /** The engine's view of a seat. While a hand rests in 'between' the view's phase says so (the engine's own would say 'over'). */
 export function viewFor(state, seat) {
   const view = E.viewFor(state.match, seat);
+  view.level = state.level; // public, and a bug report made on a shared screen holds only this view
   if (state.phase === END_PHASE) view.phase = END_PHASE;
   return view;
 }

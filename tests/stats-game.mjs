@@ -16,7 +16,8 @@ import { statsHtml } from '../src/kit/stats-view.js';
 import * as analytics from '../src/kit/analytics.js';
 import { buildReport, logActionEvent, _resetLogs } from '../src/kit/bug-report.js';
 import { stats } from '../src/game/stats.js';
-import { bugReport } from '../src/game/port.js';
+import { bugReport, analytics as portAnalytics } from '../src/game/port.js';
+import * as X from '../src/game/engine.js';
 
 const { check, done } = suite('stats-game');
 
@@ -44,8 +45,8 @@ function parseCsv(text) {
 }
 
 /** One whole session, driven the way the page drives it: the hooks (stats, analytics, action log) fed from the controller's events. */
-function runSession({ seats, mode, seed, roles = ['random', 'random'] }, recorder, hooksOpts = {}) {
-  const ctl = createController({ seats: seats.map((type) => ({ type })), extras: { roles, mode }, seed });
+function runSession({ seats, mode, seed, roles = ['random', 'random'], level }, recorder, hooksOpts = {}) {
+  const ctl = createController({ seats: seats.map((type) => ({ type })), extras: { roles, mode, ...(level ? { level } : {}) }, seed });
   const hooks = createHooks({ recorder, ...hooksOpts });
   hooks.start(ctl);
   ctl.subscribe(() => hooks.events(ctl.lastEvents));
@@ -222,6 +223,54 @@ const col = (name) => csvColumnNames().indexOf(name);
   const rep = buildReport({ ctl: w, screen: 'game' }, {});
   check('bug: the whole state includes the engine\'s own match, so a report reproduces a game', rep.game.kind === 'game' && rep.game.match.kind === 'tournament' && Array.isArray(rep.game.match.game.tricks));
   delete globalThis.localStorage; delete globalThis.window; delete globalThis.location;
+}
+
+// ---------- the three modes ----------
+{
+  const st = fakeStorage();
+  const store = createStatsStore(() => st);
+  const rec = createRecorder(store);
+  const played = [];
+  for (const level of ['beginner', 'regular', 'advanced']) {
+    for (let seed = 1; seed <= 12; seed++) played.push(runSession({ seats: ['medium', 'medium'], mode: 'single', seed, level }, rec));
+  }
+  // a record saved before there were modes: no `level` field at all
+  const data = store.load();
+  const old = JSON.parse(JSON.stringify(data.games[0]));
+  delete old.level;
+  st.setItem(KEY, JSON.stringify({ ...JSON.parse(st.m.get(KEY)), games: [old, ...data.games] }));
+  const games = store.load().games;
+  check('modes: an old record (no level) still loads beside the new ones', games.length === 37 && !('level' in games[0]));
+  check('modes: each record carries its level, with 12, 12 or 13 tricks', games.slice(1).every((g, i) => g.level === ['beginner', 'regular', 'advanced'][Math.floor(i / 12)] && g.tricks === (g.level === 'advanced' ? 13 : 12) && g.hand_log[0].path.length === g.tricks));
+  const rows = parseCsv(toCsv(games));
+  check('modes: the CSV has the level of each game, "original" for the old one', rows[1][col('level')] === 'original' && rows[2][col('level')] === 'beginner' && rows[37][col('level')] === 'advanced');
+  const x = summarise(games).all.sums;
+  check('modes: games and hands are counted by mode', x.lv_original_games === 1 && x.lv_beginner_games === 12 && x.lv_regular_hands === 12 && x.lv_advanced_hands === 12);
+  const at13 = games.filter((g) => g.hand_log[0].breach_trick === 13).length;
+  let byTrick = 0; for (let t = 1; t <= 13; t++) byTrick += x[`cardTrick_${t}`] || 0;
+  check('modes: the Move Twice count covers trick 13', byTrick === x.cardUsed && x.cardTrick_13 === at13, `${byTrick} of ${x.cardUsed}, ${at13} on trick 13`);
+  const thirteen = JSON.parse(JSON.stringify(games[37 - 1]));
+  thirteen.hand_log[0].breach_trick = 13; thirteen.hand_log[0].breach_lead = true;
+  check('modes: a card played on trick 13 is counted and shown', summarise([thirteen]).all.sums.cardTrick_13 === 1 && /trick 13: 1/.test(statsHtml({ v: 1, games: [thirteen] })));
+  const html = statsHtml(store.load());
+  check('modes: the stats screen tells the modes apart and labels the old result', /By mode/.test(html) && ['Original rules', 'Beginner', 'Regular', 'Advanced'].every((n) => html.includes(n)) && /saved before there were modes/.test(html) && !/undefined|NaN|\[object|trick 12\./.test(html));
+  const charts = html.match(/<ol class="heat".*?<\/ol>/g) || [];
+  check('modes: one chart per mode, each outlining its own open sea (24, 40, 24, 24 cells)', charts.length === 4 && charts.map((c) => (c.match(/heat__cell--sea/g) || []).length).join() === '24,40,24,24');
+
+  // analytics: level beside mode on every event of a game
+  const calls = [];
+  globalThis.window = { gtag: (...a) => calls.push(a), addEventListener() {} };
+  analytics._reset();
+  runSession({ seats: ['easy', 'easy'], mode: 'single', seed: 11, level: 'advanced' }, createRecorder(createStatsStore(() => fakeStorage())));
+  runSession({ seats: ['easy', 'easy'], mode: 'single', seed: 12 }, createRecorder(createStatsStore(() => fakeStorage())));
+  const events = calls.filter((c) => c[2] && c[2].mode !== undefined);
+  check('modes: every event with mode also has level ("original" with none)', events.length >= 6 && events.every((c) => c[2].level !== undefined) && calls.filter((c) => c[1] === 'game_start').map((c) => c[2].level).join() === 'advanced,original');
+  check('modes: startParams reads the state, else the extras', portAnalytics.startParams({ state: { mode: 'single', level: 'regular' } }).level === 'regular' && portAnalytics.startParams({ extras: { level: 'beginner' } }).level === 'beginner');
+  delete globalThis.window;
+
+  // bug report: the whole state, and the seat view a shared screen sends, both say the level
+  const state = X.startGame({ seed: 4, extras: { level: 'advanced' } }).state;
+  check('modes: the seat view (all a shared-screen bug report holds) carries the level', state.level === 'advanced' && X.viewFor(state, 0).level === 'advanced');
 }
 
 void stats;

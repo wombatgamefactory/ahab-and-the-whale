@@ -85,8 +85,13 @@ export const art = {
 export { stats };
 
 export const analytics = {
-  params: ['mode'], // a full game ('tournament') or a single hand ('single'): the parameter and values the game sent before the kit port
-  startParams: ({ state, extras }) => ({ mode: (state && state.mode) || (extras && extras.mode === 'single' ? 'single' : 'tournament') }), // on every event of the game
+  // mode: a full game ('tournament') or a single hand ('single'), the parameter and values the game sent before the kit port.
+  // level: the play mode, 'beginner' | 'regular' | 'advanced' ('original' when a game was started with none).
+  params: ['mode', 'level'],
+  startParams: ({ state, extras }) => ({ // on every event of the game
+    mode: (state && state.mode) || (extras && extras.mode === 'single' ? 'single' : 'tournament'),
+    level: (state && state.level) || (extras && extras.level) || 'original',
+  }),
 };
 
 export const bugReport = {

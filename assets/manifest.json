@@ -45,6 +45,28 @@
       }
     },
     {
+      "id": "board-3x3",
+      "file": "board/board-3x3.jpg",
+      "width": 1000,
+      "height": 1000,
+      "bytes": 137825,
+      "status": "real",
+      "shows": "The Beginner side of the sea chart: the same picture as board-7x7 with only the inner 3x3 ringed as harpoon range",
+      "use": "Game board background in Beginner mode; same grid as board-7x7",
+      "source": "AI-Art/ahab-and-the-whale-board-3x3-v1.png",
+      "grid": {
+        "x": 174.5,
+        "y": 174.5,
+        "cell": 93.0,
+        "cols": 7,
+        "rows": 7,
+        "size": 651.0,
+        "pct_inset": 17.45,
+        "pct_cell": 9.3,
+        "note": "pixel values for the 1000x1000 file; harpoon range = inner 3x3 (cols/rows 2-4)"
+      }
+    },
+    {
       "id": "card-back",
       "file": "cards/card-back.jpg",
       "width": 480,

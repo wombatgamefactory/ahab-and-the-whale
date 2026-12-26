@@ -2,11 +2,20 @@
 
 A two-player trick-taking duel after *Moby-Dick*, played in the browser. About 30 minutes, ages 10 and up.
 
-One player is Captain Ahab, the other is the White Whale. Twelve tricks drag a whale token across a 7×7 sea chart. **The suit you lead is the wind that blows**: it decides which way the whale moves. After trick twelve, if the whale is out on the open sea (the outer ring of the chart) the Whale wins the hand. If it is still inside harpoon range (the inner 5×5), Ahab wins it. The first player to win three hands, swapping roles after each one, wins the game.
+One player is Captain Ahab, the other is the White Whale. Every trick drags a whale token across a 7×7 sea chart. **The suit you lead is the wind that blows**: it decides which way the whale moves. After the last trick, if the whale is out on the open sea the Whale wins the hand. If it is still inside harpoon range, Ahab wins it. The first player to win three hands, swapping roles after each one, wins the game.
 
 The Whale leads the first trick of every hand, and holds the **Move Twice card**: once a hand it may be played with any card, leading or following, and that trick moves the whale 2 steps instead of 1 (the card starts face down and is turned face up to show "Move Twice"). The card goes back to waiting when roles swap.
 
 **Play it online: <https://www.wombatgamefactory.com/ahab-and-the-whale/>**
+
+There are three ways to play:
+
+| | Beginner | Regular | Advanced |
+|---|---|---|---|
+| Harpoon range (the rest of the chart is open sea) | 3×3 | 5×5 | 5×5 |
+| Cards used | all 36 | 28: no 8s or 9s | 28: no 8s or 9s |
+| Cards each, and tricks in a hand | 12 | 12 | 13 |
+| Set aside face down, unseen | 12 | 4 | 2 |
 
 ## What is in the game
 

@@ -276,6 +276,15 @@ a { color: var(--deep); font-weight: 700; }
 .whale--open::after { content: ''; position: absolute; inset: 8%; border-radius: 50%; border: 3px dotted var(--terra); animation: spin 14s linear infinite; pointer-events: none; }
 .whale__inner--bump { animation: bump 0.5s var(--ease); }
 .legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; font-size: 0.85rem; color: var(--choc); margin: 4px 0 0; }
+.status__foot { display: flex; align-items: center; gap: 10px; }
+.status__foot .tpips { flex: 1; }
+.status__mode { flex: none; font: 800 0.7rem/1 var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--sand); }
+.end__mode { font: 800 0.8rem var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--terra); margin: 0 0 6px; }
+.lengthform { margin-top: 10px; }
+.how__mode { font-size: 0.95rem; color: var(--choc); }
+.how__modestitle { font-size: 1.05rem; margin: 14px 0 0; }
+.how__modes th, .how__modes td { padding: 5px 4px; }
+.how__modes .is-current { background: rgba(184, 58, 38, 0.1); font-weight: 800; }
 .swatch { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; border: 2px solid var(--choc); border-radius: 3px; }
 .swatch--open { background: var(--teal); }
 .swatch--range { background: var(--deep); }
@@ -425,6 +434,7 @@ a { color: var(--deep); font-weight: 700; }
   .preview { font-size: 0.85rem; min-height: 5.6em; } /* room for a hint of up to about 160 characters, so a hover never changes the page's height */
   /* phones: two rows of six, each card overlapping the next by 42% */
   .hand { --cols: 6; flex-wrap: wrap; row-gap: 10px; padding: 18px calc(var(--hand-cw) * var(--overlap)) 8px 0; }
+  .hand.hand--long { --cols: 7; } /* 13 cards: rows of seven and six */
   .hand .card, .hand .card:first-child { margin: 0 calc(var(--hand-cw) * var(--overlap) * -1) 0 0; }
   .card--trick, .wmini { --card-w: 64px; }
   .seat { padding: 6px 10px; }
@@ -436,6 +446,9 @@ a { color: var(--deep); font-weight: 700; }
 }
 @media (min-width: 640px) and (max-width: 999px) {
   .hand { --cols: 12; }
+}
+@media (min-width: 640px) {
+  .hand.hand--long { --cols: 13; }
 }
 @media (min-width: 640px) {
   .seat { flex-wrap: nowrap; }

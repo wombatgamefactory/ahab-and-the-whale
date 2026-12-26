@@ -8,11 +8,13 @@
 //   { v, id, date, players, seed, rules, rules_code, seats,
 //     hand_scores [[1 or 0 by seat] by hand: a hand is one point], hand_log [per hand, see handRecord],
 //     totals [hands won by seat], ranking, winners, shared, tiebreak_used, tied_on_total, winning_score, margin,
-//     mode ('tournament' | 'single'), hands, tricks, seconds }
+//     mode ('tournament' | 'single'), level ('beginner' | 'regular' | 'advanced'; null or absent: the original rules),
+//     hands, tricks, seconds }
 // Records saved by the version before the kit (one record per hand, in { games, tournaments }) have no totals, so the
 // kit leaves them out on load: those results are dropped, not migrated.
 
 import { resultFields, RESULT_COLUMNS, scoresCell, joinCell, seatKind } from '../kit/stats-fields.js';
+import { LEVELS, LEVEL_IDS, ORIGINAL_RULES } from './levels.js';
 
 const ROLES = ['ahab', 'whale'];
 
@@ -38,33 +40,42 @@ const KIND_NAME = { human: 'Human', easy: 'Easy', medium: 'Medium', hard: 'Hard'
 const kindName = (k) => KIND_NAME[k] || k;
 const KINDS = ['human', 'easy', 'medium', 'hard'];
 const GRID = 7;
+/** The modes a record can belong to; 'original' holds every result saved with no mode, the ones from before the modes. */
+const MODE_KEYS = ['original', ...LEVEL_IDS];
+const modeInfo = (key) => LEVELS[key] || ORIGINAL_RULES;
+const modeKey = (g) => (LEVEL_IDS.includes(g.level) ? g.level : 'original');
+const MAX_TRICKS = Math.max(...MODE_KEYS.map((k) => modeInfo(k).tricks));
 
 /** One game's counts for the section (summed per bucket by the kit as bucket.sums). */
 function sumsOf(g) {
   const out = { hands: 0, ahabWins: 0, cardHands: 0, cardUsed: 0, cardLed: 0, cardFollowed: 0, cardWhaleWonUsed: 0, cardWhaleWonUnused: 0, tournaments: 0 };
   for (const role of ROLES) { out[`lead_${role}`] = 0; out[`leadWon_${role}`] = 0; }
-  for (let t = 1; t <= 12; t++) out[`cardTrick_${t}`] = 0;
-  for (let y = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) out[`heat_${x}_${y}`] = 0;
+  for (let t = 1; t <= MAX_TRICKS; t++) out[`cardTrick_${t}`] = 0;
+  const mk = modeKey(g);
+  for (const k of MODE_KEYS) { out[`lv_${k}_games`] = 0; out[`lv_${k}_hands`] = 0; out[`lv_${k}_ahab`] = 0; }
+  for (let y = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) out[`heat_${mk}_${x}_${y}`] = 0;
+  out[`lv_${mk}_games`] = 1;
   for (const a of KINDS) for (const w of KINDS) { out[`mu_${a}_${w}_n`] = 0; out[`mu_${a}_${w}_a`] = 0; }
   for (const k of KINDS) out[`tw_${k}`] = 0;
   const log = Array.isArray(g.hand_log) ? g.hand_log : [];
   for (const h of log) {
     out.hands++;
+    out[`lv_${mk}_hands`]++;
     const ahabSeat = h.roles.indexOf('ahab');
     const aKind = g.seats[ahabSeat] ? seatKind(g.seats[ahabSeat]) : 'human';
     const wKind = g.seats[1 - ahabSeat] ? seatKind(g.seats[1 - ahabSeat]) : 'human';
     const ahabWon = h.winner_role === 'ahab';
-    if (ahabWon) out.ahabWins++;
+    if (ahabWon) { out.ahabWins++; out[`lv_${mk}_ahab`]++; }
     if (out[`mu_${aKind}_${wKind}_n`] !== undefined) { out[`mu_${aKind}_${wKind}_n`]++; if (ahabWon) out[`mu_${aKind}_${wKind}_a`]++; }
     const fl = h.roles[h.first_leader];
     out[`lead_${fl}`]++;
     if (h.winner_role === fl) out[`leadWon_${fl}`]++;
-    const key = `heat_${h.whale[0]}_${h.whale[1]}`;
+    const key = `heat_${mk}_${h.whale[0]}_${h.whale[1]}`;
     if (out[key] !== undefined) out[key]++;
     out.cardHands++;
     if (h.breach_trick === null) { if (h.winner_role === 'whale') out.cardWhaleWonUnused++; continue; }
     out.cardUsed++;
-    if (h.breach_trick >= 1 && h.breach_trick <= 12) out[`cardTrick_${h.breach_trick}`]++;
+    if (h.breach_trick >= 1 && h.breach_trick <= MAX_TRICKS) out[`cardTrick_${h.breach_trick}`]++;
     if (h.breach_lead === true) out.cardLed++; else if (h.breach_lead === false) out.cardFollowed++;
     if (h.winner_role === 'whale') out.cardWhaleWonUsed++;
   }
@@ -76,25 +87,27 @@ function sumsOf(g) {
   return out;
 }
 
-function heatmapHtml(x, total) {
+/** The finishing cells of one mode's hands; the outlined cells are that mode's open sea. */
+function heatmapHtml(x, key) {
   const cells = [];
   let max = 0;
-  for (let j = 0; j < GRID; j++) for (let i = 0; i < GRID; i++) max = Math.max(max, x[`heat_${i}_${j}`] || 0);
+  for (let j = 0; j < GRID; j++) for (let i = 0; i < GRID; i++) max = Math.max(max, x[`heat_${key}_${i}_${j}`] || 0);
   for (let j = 0; j < GRID; j++) {
     for (let i = 0; i < GRID; i++) {
-      const n = x[`heat_${i}_${j}`] || 0;
+      const n = x[`heat_${key}_${i}_${j}`] || 0;
       const a = max ? n / max : 0;
-      const ring = i === 0 || j === 0 || i === GRID - 1 || j === GRID - 1;
+      const rings = (GRID - modeInfo(key).zoneSide) / 2;
+      const ring = Math.min(i, j, GRID - 1 - i, GRID - 1 - j) < rings;
       cells.push(`<li class="heat__cell${ring ? ' heat__cell--sea' : ''}${a > 0.55 ? ' heat__cell--hot' : ''}" style="--a:${a.toFixed(3)}" title="Column ${i + 1}, row ${j + 1}: ${n} hand${n === 1 ? '' : 's'}">${n || ''}</li>`);
     }
   }
-  return `<ol class="heat" style="--n:${GRID}" aria-label="Where the whale finished, hands per cell. North is up.">${cells.join('')}</ol>`;
+  return `<ol class="heat" style="--n:${GRID}" aria-label="Where the whale finished, ${modeInfo(key).name}, hands per cell. North is up.">${cells.join('')}</ol>`;
 }
 
 /** "Move Twice card used in X% of hands", with the counts and how it was used. Empty when no hand has been recorded. */
 function cardSection(x) {
   if (!x.cardHands) return '';
-  const tricks = Array.from({ length: 12 }, (_, i) => (x[`cardTrick_${i + 1}`] ? `trick ${i + 1}: ${x[`cardTrick_${i + 1}`]}` : '')).filter(Boolean).join(', ');
+  const tricks = Array.from({ length: MAX_TRICKS }, (_, i) => (x[`cardTrick_${i + 1}`] ? `trick ${i + 1}: ${x[`cardTrick_${i + 1}`]}` : '')).filter(Boolean).join(', ');
   const unused = x.cardHands - x.cardUsed;
   const won = [x.cardUsed ? `${x.cardWhaleWonUsed} of ${x.cardUsed} hands where it was played` : '', unused ? `${x.cardWhaleWonUnused} of ${unused} where it was not` : ''].filter(Boolean).join(' and ');
   return `<h4>The Move Twice card</h4>
@@ -120,7 +133,18 @@ function section(s, h) {
   const ln = x.lead_ahab + x.lead_whale;
   const lw = x.leadWon_ahab + x.leadWon_whale;
   const winners = KINDS.filter((k) => x[`tw_${k}`]).map((k) => `${kindName(k)} ${x[`tw_${k}`]}`).join(', ');
-  return `<h4>Ahab win rate by matchup</h4>
+  const played = MODE_KEYS.filter((k) => x[`lv_${k}_games`]);
+  const modeRows = played.map((k) => `<tr><th scope="row">${modeInfo(k).name}</th><td>${x[`lv_${k}_games`]}</td><td>${x[`lv_${k}_hands`]}</td><td>${x[`lv_${k}_ahab`]} (${pct(x[`lv_${k}_ahab`], x[`lv_${k}_hands`])})${sample(x[`lv_${k}_hands`])}</td></tr>`);
+  const charts = played.map((k) => {
+    const m = modeInfo(k);
+    const rings = (GRID - m.zoneSide) / 2 === 2 ? 'the two outer rings are' : 'the outer ring is';
+    const hands = x[`lv_${k}_hands`];
+    return `<p class="st__muted"><b>${m.name}</b>, ${hands} hand${hands === 1 ? '' : 's'}: ${rings} open sea.</p>${heatmapHtml(x, k)}`;
+  }).join('');
+  return `<h4>By mode</h4>
+    ${h.table(['Mode', 'Games', 'Hands', 'Ahab won'], modeRows)}
+    ${x.lv_original_games ? '<p class="st__muted">Original rules: results saved before there were modes.</p>' : ''}
+    <h4>Ahab win rate by matchup</h4>
     ${rows.length ? h.table(['Matchup', 'Hands', 'Ahab won', 'Ahab win rate'], rows.map((r) => r[1])) : '<p class="st__muted">No hands recorded yet.</p>'}
     <h4>Does leading first help?</h4>
     ${h.table(['First leader', 'Hands', 'Leader won', 'Win rate'], [lead('ahab', 'Ahab'), lead('whale', 'Whale'), `<tr><th scope="row">Either role</th><td>${ln}</td><td>${lw}</td><td>${pct(lw, ln)}${sample(ln)}</td></tr>`])}
@@ -128,8 +152,8 @@ function section(s, h) {
     <h4>Full games</h4>
     ${x.tournaments ? `<p>${x.tournaments} finished${winners ? `. Won by: ${winners}.` : '.'}</p>` : '<p class="st__muted">No finished full games yet.</p>'}
     <h4>Where the whale finished</h4>
-    <p class="st__muted">Final cell after trick 12, all ${x.hands} hands. The outer ring is open sea.</p>
-    ${heatmapHtml(x, x.hands)}`;
+    <p class="st__muted">The cell after the last trick, one chart for each mode. Open sea cells are outlined.</p>
+    ${charts}`;
 }
 
 export const stats = {
@@ -144,6 +168,7 @@ export const stats = {
       totals: [...res.totals],
       ...resultFields(res, 'tb'),
       mode: st.mode,
+      level: st.level || null,
       hands: st.handLog.length,
       tricks: st.measures.tricks,
     };
@@ -152,6 +177,7 @@ export const stats = {
   /** Every CSV column between the seat columns and duration_seconds: [name, (record) => cell]. */
   csvColumns: [
     ['mode', (r) => r.mode],
+    ['level', (r) => modeKey(r)],
     ['hands', (r) => r.hands],
     ['hand_scores', (r) => scoresCell(r.hand_scores)],
     ['totals', (r) => joinCell(r.totals)],

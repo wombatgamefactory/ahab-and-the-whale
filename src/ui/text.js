@@ -5,8 +5,37 @@
 // breach, breachSeat, steps, stoppedOnRim }) from game.tricks.
 
 import { SUIT_NAMES, OPPOSITE, cardName, cardSuit } from '../engine/index.js';
+import { LEVELS, LEVEL_IDS } from '../game/levels.js';
 
 export const ROLE_LABEL = { ahab: 'Ahab', whale: 'Whale' };
+
+// ---------- the play modes: the words. Every number comes from src/game/levels.js. ----------
+
+/** The inner zone and everything outside it, in this game's words. */
+export const ZONE_WORD = 'harpoon range';
+export const OUTSIDE_WORD = 'open sea';
+
+/** "3×3". */
+export const zoneSize = (info) => `${info.zoneSide}\u00d7${info.zoneSide}`;
+/** The rings of the 7×7 chart outside the zone: "the outer ring" or "the two outer rings". */
+export const outsideRings = (info) => ((7 - info.zoneSide) / 2 === 2 ? 'the two outer rings' : 'the outer ring');
+
+/** The setup page's line for each mode: who it is for and what changes. */
+const MODE_LINES = {
+  beginner: (m) => `Start here. All ${m.deckSize} cards and a ${zoneSize(m)} ${ZONE_WORD}: ${outsideRings(m)} of the chart are ${OUTSIDE_WORD}. ${m.tricks} tricks, with ${m.setAside} cards set aside unseen.`,
+  regular: (m) => `For players who know the game. The 8s and 9s come out and ${ZONE_WORD} is ${zoneSize(m)}: only ${outsideRings(m)} is ${OUTSIDE_WORD}. ${m.tricks} tricks, with ${m.setAside} cards set aside unseen, so you can work out more of the other hand.`,
+  advanced: (m) => `For players who like to read the other hand. The same chart and cards as Regular, but ${m.handSize} cards each: ${m.tricks} tricks, with only ${m.setAside} cards set aside unseen.`,
+};
+export const modeLine = (id) => MODE_LINES[id](LEVELS[id]);
+
+/** "Beginner mode"; '' for a game started with no mode (the original rules). */
+export const modeName = (id) => (LEVELS[id] ? `${LEVELS[id].name} mode` : '');
+
+/** The mode whose rules these resolved engine rules are, or null (no mode, or rules not resolved). */
+export function levelOfRules(rules) {
+  if (!rules) return null;
+  return LEVEL_IDS.find((id) => Object.entries(LEVELS[id].rules).every(([k, v]) => rules[k] === v)) || null;
+}
 
 /** The wind the whale actually travelled (or was pushed) along, or null if it was not pushed. */
 export function moveDir(trick) {

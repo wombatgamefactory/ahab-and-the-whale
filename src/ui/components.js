@@ -11,8 +11,8 @@
 import { cardSuit, cardRank, cardName, SUIT_NAMES, ROLE_NAMES, isOpenSea } from '../engine/index.js';
 import { getPlayBlockReason } from '../game/engine.js';
 import { getBot } from '../game/bots.js';
-import { esc, img, GLYPH_ID, ARROW_ID, FACE_ID } from './assets.js';
-import { ROLE_LABEL, trickSentence, trickHeadline, moveDir, stepWord, whaleCardCaption } from './text.js';
+import { esc, img, GLYPH_ID, ARROW_ID, FACE_ID, boardArtId } from './assets.js';
+import { ROLE_LABEL, trickSentence, trickHeadline, moveDir, stepWord, whaleCardCaption, modeName } from './text.js';
 import { memory } from './effects.js';
 
 export { esc };
@@ -26,8 +26,8 @@ const humanCount = (vm) => vm.humanSeats.length;
 const drawnBefore = (vm) => memory.state === vm.state && memory.gameNo === matchOf(vm).gameNo;
 
 export const GOAL = {
-  ahab: 'wants the whale inside harpoon range after trick 12',
-  whale: 'wants the whale out on the open sea after trick 12',
+  ahab: 'wants the whale inside harpoon range after the last trick',
+  whale: 'wants the whale out on the open sea after the last trick',
 };
 
 // ---------- small pieces ----------
@@ -106,7 +106,7 @@ export function boardHtml(g, { from = null, bump = null, mini = false, trail = n
   }
   const bumpVars = bump ? { N: '0,-1', E: '1,0', S: '0,1', W: '-1,0' }[bump].split(',') : null;
   return `<div class="board${mini ? ' board--mini' : ''}" role="group" aria-label="${esc(aria)}" style="--n:${n}">`
-    + img('board-7x7', { alt: '', cls: 'board__img', label: 'Sea chart' })
+    + img(boardArtId(g.rules), { alt: '', cls: 'board__img', label: 'Sea chart' })
     + `<div class="board__grid" aria-hidden="true">${cells}`
     + '<div class="ghosts"></div>'
     + (trail && !mini ? trailHtml(trail) : '')
@@ -133,6 +133,12 @@ export function ghostsHtml(ghosts, n) {
     return `<span class="ghost ghost--${gh.tone}${gh.stays ? ' ghost--stays' : ''}${gh.mid ? ' ghost--mid' : ''}" title="${esc(`${SUIT_NAMES[gh.dir]}, ${label}`)}" style="transform:translate(${gh.cell.x * 100}%,${gh.cell.y * 100}%)">`
       + `<span class="ghost__dot">${arrowImg(gh.dir, 'ghost__arrow')}</span></span>`;
   }).join('');
+}
+
+/** The mode's name in a game started with one; '' otherwise. */
+function modeHtml(level, cls, tag = 'p') {
+  const name = modeName(level);
+  return name ? `<${tag} class="${cls}">${esc(name)}</${tag}>` : '';
 }
 
 export function legendHtml() {
@@ -282,7 +288,7 @@ export function handHtml(vm) {
       label: playable && vm.myTurn ? `${cardName(card)}, playable` : `${cardName(card)}, cannot play now: ${reason}`,
     });
   }).join('');
-  return `<div class="hand${on ? ' hand--breach' : ''}" style="--n:${cards.length}" role="group" aria-label="Your hand, sorted by suit">${body}</div>`;
+  return `<div class="hand${on ? ' hand--breach' : ''}${gameOf(vm).rules.HAND_SIZE > 12 ? ' hand--long' : ''}" style="--n:${cards.length}" role="group" aria-label="Your hand, sorted by suit">${body}</div>`;
 }
 
 /**
@@ -319,7 +325,7 @@ export function statusHtml(vm) {
     else line = `${who}: ${g.phase === 'lead' ? 'lead any card' : `follow ${esc(SUIT_NAMES[cardSuit(g.lead)])} if able`}.`;
   }
   return `<div class="status"><div class="status__trick"><b>Trick ${shownTrick}</b><span>of ${g.rules.HAND_SIZE}</span></div>`
-    + `<div class="status__main"><p class="status__line">${line}</p><div class="tpips" aria-hidden="true">${pips}</div></div></div>`;
+    + `<div class="status__main"><p class="status__line">${line}</p><div class="status__foot"><div class="tpips" aria-hidden="true">${pips}</div>${modeHtml(vm.state.level, 'status__mode', 'span')}</div></div></div>`;
 }
 
 // ---------- the regions the kit asks for: table, hand box, side ----------
@@ -391,7 +397,7 @@ export function dealEndPanel(vm) {
   return {
     kicker: `Hand ${t.history[t.history.length - 1].gameNo} over`,
     title,
-    html: `${roleImg(r.winnerRole, 'end__role')}<p class="end__line">${esc(vm.names[r.winnerSeat])} played ${esc(ROLE_LABEL[r.winnerRole])}. ${esc(whyLine(r))}</p>`
+    html: `${modeHtml(vm.state.level, 'end__mode')}${roleImg(r.winnerRole, 'end__role')}<p class="end__line">${esc(vm.names[r.winnerSeat])} played ${esc(ROLE_LABEL[r.winnerRole])}. ${esc(whyLine(r))}</p>`
       + `<div class="end__board">${boardHtml(g, { mini: true })}</div>`
       + (g.whaleCard ? `<p class="end__card">${esc(endCardLine(g))}</p>` : '')
       + `<p class="end__seats">${[0, 1].map((s) => `<span>${esc(vm.names[s])} ${typeBadge(vm.types[s])} <em>${esc(ROLE_LABEL[g.roles[s]])}</em></span>`).join('')}</p>`
@@ -416,7 +422,7 @@ export function scorePadHtml(vm) {
   const g = t.game;
   const last = g.result;
   if (!isMatch(vm)) {
-    return `${roleImg(last.winnerRole, 'end__role')}<p class="end__line">${esc(vm.names[last.winnerSeat])} played ${esc(ROLE_LABEL[last.winnerRole])}. ${esc(whyLine(last))}</p>`
+    return `${modeHtml(vm.state.level, 'end__mode')}${roleImg(last.winnerRole, 'end__role')}<p class="end__line">${esc(vm.names[last.winnerSeat])} played ${esc(ROLE_LABEL[last.winnerRole])}. ${esc(whyLine(last))}</p>`
       + `<div class="end__board">${boardHtml(g, { mini: true })}</div>`
       + (g.whaleCard ? `<p class="end__card">${esc(endCardLine(g))}</p>` : '')
       + `<p class="end__seats">${[0, 1].map((s) => `<span>${esc(vm.names[s])} ${typeBadge(vm.types[s])} <em>${esc(ROLE_LABEL[g.roles[s]])}</em></span>`).join('')}</p>`;
@@ -425,7 +431,7 @@ export function scorePadHtml(vm) {
     const wr = ROLE_LABEL[h.winnerRole];
     return `<li>Hand ${h.gameNo}: <b>${esc(vm.names[h.winnerSeat])}</b> won as ${esc(wr)} <span>(whale ${isOpenSea(h.whale, t.rules) ? 'on the open sea' : 'in harpoon range'}${h.breachTrick === undefined ? '' : `, Move Twice card ${h.breachTrick ? `on trick ${h.breachTrick}` : 'not played'}`})</span></li>`;
   }).join('');
-  return `${roleImg(g.roles[t.winnerSeat], 'end__role')}<div class="end__board">${boardHtml(g, { mini: true })}</div>`
+  return `${modeHtml(vm.state.level, 'end__mode')}${roleImg(g.roles[t.winnerSeat], 'end__role')}<div class="end__board">${boardHtml(g, { mini: true })}</div>`
     + `<p class="end__line">Last hand: ${esc(whyLine(last))}</p>`
     + scoreboardHtml(vm)
     + `<ol class="end__history">${rows}</ol>`;
