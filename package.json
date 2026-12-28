@@ -2,6 +2,7 @@
   "name": "ahab-and-the-whale",
   "version": "0.1.0",
   "private": true,
+  "license": "UNLICENSED",
   "type": "module",
   "description": "Browser version of the two-player trick-taking game Ahab and the Whale",
   "scripts": {

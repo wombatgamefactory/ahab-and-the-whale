@@ -1,7 +1,7 @@
 // engine.js - the browser game kit's view of Ahab and the Whale's engine (src/engine/), without changing a line of it.
 //
 // The kit plays a *game* made of *deals*. Here a kit game is the whole first-to-3-hands match (the engine's
-// tournament: rule book v11 calls it "a game") and a kit deal is a hand (the engine's "game": twelve tricks).
+// tournament: rule book v12 calls it "a game") and a kit deal is a hand (the engine's "game": twelve tricks).
 // "Single hand" is the same match with TOURNAMENT_WINS_NEEDED = 1, so it ends after one hand.
 //
 // The kit state is a thin shell round the engine's own tournament state, which sits in state.match and is the only

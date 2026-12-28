@@ -10,9 +10,9 @@ export const GAME_TAGLINE = 'The suit you lead is the wind that blows.';
 /** Where the finished game is published (trailing slash). */
 export const PUBLISH_URL = 'https://www.wombatgamefactory.com/ahab-and-the-whale/';
 /** The rule book the landing page and the How to play dialog link to (a file under rules/). The one place that names it. */
-export const RULEBOOK_URL = 'rules/ahab-and-the-whale-rule-book-v11.pdf';
+export const RULEBOOK_URL = 'rules/ahab-and-the-whale-rule-book-v12.pdf';
 /** Footer line under the setup form. */
-export const FOOTER_VERSION = `Rule book ${(/-(v\d+)\.pdf$/.exec(RULEBOOK_URL) || [])[1] || ''} · Prototype art`;
+export const FOOTER_VERSION = `© 2026 Dean Morris. All rights reserved. · Rule book ${(/-(v\d+)\.pdf$/.exec(RULEBOOK_URL) || [])[1] || ''} · Prototype art`;
 
 /** The public contact address for bug reports (never a personal address). */
 export const CONTACT_EMAIL = 'info@wombatgamefactory.com';
