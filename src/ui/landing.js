@@ -56,7 +56,7 @@ export function howToPlayHtml(rules) {
         </tbody></table>
         <p class="how__note">One step only (two with the Move Twice card, below). If a step would leave the chart, the whale stays put. The winner leads next.</p></li>
       <li><h3>Drift</h3><p>When you cannot follow you lose the trick, but you steer: the whale goes the way of the wind on the card you throw. Sometimes the best card to lose is the one that points the right way.</p></li>
-      <li><h3>The Move Twice card</h3><p>The Whale takes the Move Twice card face down at the start of each hand. Once a hand, they may play it with a card, leading or following, and turn it face up. That trick moves the whale <b>2 steps</b> instead of 1, the way the trick sends it. (Here, switch <b>Move Twice</b> on, then play your card.) If Ahab wins the trick, the whale moves 2 steps his way. If the Whale leads with it, Ahab sees it before he plays.</p>
+      <li><h3>The Move Twice card</h3><p>The Whale takes the Move Twice card face down at the start of each hand. Once a hand, they may play it with a card, leading or following, and turn it face up. That trick moves the whale <b>2 steps</b> instead of 1, the way the trick sends it. (Here, switch <b>Move Twice</b> on, then play your card.) On a drift, the follower's card still decides the way. If the Whale leads with it, Ahab sees it before he plays.</p>
         <p class="how__note">Each step obeys the edge rule, and a Move Twice trick stops as soon as a step lands on the open sea. The card stays face up, showing <b>Move Twice</b>, and cannot be played again this hand. Ahab has no such card.</p></li>
       <li><h3>Caught or free</h3><p>Only the whale's cell after the last trick counts. Inside the inner ${zoneSize(m)} <b>${ZONE_WORD}</b>, Ahab wins the hand. On the <b>${OUTSIDE_WORD}</b> (${outsideRings(m)}, ${m.cellsOutside} cells), the Whale wins the hand. The whale can touch the ${OUTSIDE_WORD} earlier and be dragged back.</p></li>
     </ol>
@@ -104,7 +104,7 @@ export function extrasOf(setup) {
   const e = (setup && setup.extras) || {};
   return {
     roles: Array.isArray(e.roles) && e.roles.length === 2 ? e.roles : ['random', 'random'],
-    mode: MODES.includes(e.mode) ? e.mode : 'tournament', // the full game (rule book v12): first to 3 hands
+    mode: MODES.includes(e.mode) ? e.mode : 'tournament', // the full game (rule book v13): first to 3 hands
     level: LEVEL_IDS.includes(e.level) ? e.level : FIRST_VISIT_LEVEL,
   };
 }

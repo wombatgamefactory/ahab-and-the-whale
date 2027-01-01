@@ -23,7 +23,7 @@ There are three ways to play:
 - Each seat can be a Human or an Easy, Medium or Hard bot, and plays Ahab, the Whale or a random role (the other seat takes the other). Two humans can pass and play on one device (the hands are hidden between turns). Two bots play each other, which is a good way to watch a game.
 - A preview as you hover over (or tap) a card: where the whale would go. A human Whale has a switch, "Play Move Twice: this trick moves the whale 2 steps", above the hand; with it on, the preview shows the two-step move. Bot Whales use the card by a fixed rule (never before trick 7), and a breach by anyone is shown on the card, the chart (the two steps are numbered), the trick area and the trick log.
 - A local stats screen with CSV and JSON export (one row for each game, with its hands), including how often, and on which trick, the Move Twice card was used. Results stay in your browser; nothing about who won is sent anywhere. The live site counts anonymous usage (games started and finished, never results) with Google Analytics, behind a cookie-consent banner; neither loads on localhost.
-- The printed rule book, as a PDF, in [`rules/`](rules/ahab-and-the-whale-rule-book-v12.pdf), and a short how-to-play on the page.
+- The printed rule book, as a PDF, in [`rules/`](rules/ahab-and-the-whale-rule-book-v13.pdf), and a short how-to-play on the page.
 - A built-in "report a problem" button (also Ctrl+Shift+B) that saves a JSON snapshot of the game as it stands, for bug reports.
 
 ## Run it locally
@@ -92,7 +92,7 @@ src/ui/                    the game's own screens: the sea chart, seats, hand, t
 src/kit/                   the shared page shell, stats, analytics, bug report and bot driver (shared, never edited here)
 src/game-config.js         the game's name, address and rule book file
 assets/                    runtime art, and manifest.json listing every image
-rules/                     the printed rule book v12 (PDF)
+rules/                     the printed rule book v13 (PDF)
 tests/                     the game's Node and Playwright suites, the simulator, tests/qa (the game's QA scenarios),
                            tests/game-support.mjs (what the kit's tests need to know about the game)
 tests/kit/                 the shared test suites and kit-lock.json's hashes (shared, never edited here)
